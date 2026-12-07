@@ -129,28 +129,35 @@ fun DockAppTile(
     }
 }
 
-/** A small square dock button: an icon over a one-word label (Inputs, All apps, Settings). */
+/**
+ * A small square dock button: an icon over a one-word label (Inputs, All apps, Settings).
+ * [highlighted] keeps the selected look without the selection, e.g. while its panel is open.
+ */
 @Composable
 fun DockButton(
     @DrawableRes icon: Int,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
 ) {
+    val outline = Border(border = BorderStroke(3.dp, MaterialTheme.colorScheme.border), shape = ButtonShape)
+    val selectedColor = Color.White.copy(alpha = 0.18f)
     Card(
         onClick = onClick,
         modifier = modifier.size(DockButtonSize),
         shape = CardDefaults.shape(shape = ButtonShape),
         colors = CardDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.08f),
-            focusedContainerColor = Color.White.copy(alpha = 0.18f),
+            containerColor = if (highlighted) selectedColor else Color.White.copy(alpha = 0.08f),
+            focusedContainerColor = selectedColor,
         ),
-        scale = CardDefaults.scale(focusedScale = SelectedScale),
+        scale = CardDefaults.scale(
+            scale = if (highlighted) SelectedScale else 1f,
+            focusedScale = SelectedScale,
+        ),
         border = CardDefaults.border(
-            focusedBorder = Border(
-                border = BorderStroke(3.dp, MaterialTheme.colorScheme.border),
-                shape = ButtonShape,
-            ),
+            border = if (highlighted) outline else Border.None,
+            focusedBorder = outline,
         ),
     ) {
         Column(

@@ -23,6 +23,9 @@
         <item quantity="other">%d apps</item>
     </plurals>
 
+    <!-- Inputs panel, if the TV reports no HDMI ports or tuner -->
+    <string name="inputs_none">No inputs found</string>
+
     <!-- Shown under the clock while a dock icon is being moved -->
     <string name="dock_move_hint">◀ ▶ to move  ·  OK to finish  ·  Back to cancel</string>
 

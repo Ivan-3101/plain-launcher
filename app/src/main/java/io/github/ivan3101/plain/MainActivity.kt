@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                         onToggleFavourite = viewModel::toggleFavourite,
                         onSaveFavouriteOrder = viewModel::saveFavouriteOrder,
                         onAppInfo = ::openAppInfo,
-                        onOpenInputs = {}, // D3: the Inputs panel (openInput is kept for it)
+                        onInputClick = ::openInput,
                         onOpenSettings = ::openSettings,
                     )
                 }

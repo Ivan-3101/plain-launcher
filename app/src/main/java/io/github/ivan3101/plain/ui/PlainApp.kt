@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.ivan3101.plain.data.AppInfo
+import io.github.ivan3101.plain.data.TvInput
 
 /** The screens Plain can show. */
 enum class Screen { Home, AllApps }
@@ -25,7 +26,7 @@ fun PlainApp(
     onToggleFavourite: (AppInfo) -> Unit,
     onSaveFavouriteOrder: (List<String>) -> Unit,
     onAppInfo: (AppInfo) -> Unit,
-    onOpenInputs: () -> Unit,
+    onInputClick: (TvInput) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
@@ -39,7 +40,7 @@ fun PlainApp(
             onToggleFavourite = onToggleFavourite,
             onSaveFavouriteOrder = onSaveFavouriteOrder,
             onAppInfo = onAppInfo,
-            onOpenInputs = onOpenInputs,
+            onInputClick = onInputClick,
             onOpenAllApps = { screen = Screen.AllApps },
             onOpenSettings = onOpenSettings,
             startFocus = homeFocus,

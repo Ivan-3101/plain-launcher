@@ -50,6 +50,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.ivan3101.plain.R
 import io.github.ivan3101.plain.data.AppInfo
+import io.github.ivan3101.plain.data.TvInput
 import io.github.ivan3101.plain.ui.theme.InterFamily
 import io.github.ivan3101.plain.ui.theme.PlainTheme
 
@@ -113,7 +114,7 @@ fun DockHome(
     onToggleFavourite: (AppInfo) -> Unit,
     onSaveFavouriteOrder: (List<String>) -> Unit,
     onAppInfo: (AppInfo) -> Unit,
-    onOpenInputs: () -> Unit,
+    onInputClick: (TvInput) -> Unit,
     onOpenAllApps: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -125,6 +126,8 @@ fun DockHome(
 
     // Which icon's menu is open (its package name); null if none.
     var menuFor by remember { mutableStateOf<String?>(null) }
+    // Whether the Inputs panel (above the Inputs button) is open.
+    var inputsOpen by remember { mutableStateOf(false) }
 
     // One focus handle per favourite icon, so code can select any of them (e.g. after a removal).
     val favouriteFocus = remember { mutableMapOf<String, FocusRequester>() }
@@ -268,7 +271,25 @@ fun DockHome(
                         modifier = Modifier.padding(bottom = (DockHeight - DockButtonSize) / 2),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        DockButton(R.drawable.ic_input_hdmi, stringResource(R.string.dock_inputs), onOpenInputs)
+                        // A Box holds the button and its panel, so the panel (a Popup) opens by the button.
+                        Box {
+                            DockButton(
+                                icon = R.drawable.ic_input_hdmi,
+                                label = stringResource(R.string.dock_inputs),
+                                onClick = { inputsOpen = true },
+                                highlighted = inputsOpen,
+                            )
+                            if (inputsOpen) {
+                                InputsPanel(
+                                    inputs = state.inputs,
+                                    onInputClick = { input ->
+                                        inputsOpen = false
+                                        onInputClick(input)
+                                    },
+                                    onDismiss = { inputsOpen = false },
+                                )
+                            }
+                        }
                         DockButton(
                             icon = R.drawable.ic_all_apps,
                             label = stringResource(R.string.dock_all_apps),
@@ -349,7 +370,7 @@ private fun DockHomePreview() {
             onToggleFavourite = {},
             onSaveFavouriteOrder = {},
             onAppInfo = {},
-            onOpenInputs = {},
+            onInputClick = {},
             onOpenAllApps = {},
             onOpenSettings = {},
         )
