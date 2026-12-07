@@ -78,6 +78,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Saves the favourites in exactly this order (package names), e.g. after a move. */
+    fun saveFavouriteOrder(packageNames: List<String>) {
+        viewModelScope.launch {
+            favouritesStore.update { packageNames }
+        }
+    }
+
     /** The intent that opens [app], or null if it can't be opened. */
     fun launchIntentFor(app: AppInfo): Intent? = repository.launchIntentFor(app.packageName)
 }

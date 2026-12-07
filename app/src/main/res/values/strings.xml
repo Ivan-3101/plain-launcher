@@ -7,4 +7,11 @@
     <string name="menu_add_favourite">Add to favourites</string>
     <string name="menu_remove_favourite">Remove from favourites</string>
     <string name="menu_app_info">App info</string>
+    <string name="menu_move">Move</string>
+
+    <!-- Home screen section titles -->
+    <string name="section_favourites">Favourites</string>
+    <string name="section_all_apps">All apps</string>
+    <!-- Shown in the Favourites title while a favourite is being moved -->
+    <string name="move_hint">Favourites  ·  ◀ ▶ to move  ·  OK to finish</string>
 </resources>

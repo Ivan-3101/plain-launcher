@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
                         state = state,
                         onAppClick = ::openApp,
                         onToggleFavourite = viewModel::toggleFavourite,
+                        onSaveFavouriteOrder = viewModel::saveFavouriteOrder,
                         onAppInfo = ::openAppInfo,
                     )
                 }

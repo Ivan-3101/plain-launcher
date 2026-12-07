@@ -50,6 +50,8 @@ fun AppMenu(
     onToggleFavourite: () -> Unit,
     onAppInfo: () -> Unit,
     onDismiss: () -> Unit,
+    /** If given, the menu offers "Move" (only favourites in the row can be moved). */
+    onMove: (() -> Unit)? = null,
 ) {
     val gapPx = with(LocalDensity.current) { GapFromCard.roundToPx() }
     Popup(
@@ -70,6 +72,9 @@ fun AppMenu(
                 modifier = Modifier.padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                if (onMove != null) {
+                    MenuItem(text = stringResource(R.string.menu_move), onClick = onMove)
+                }
                 val favouriteText = if (isFavourite) R.string.menu_remove_favourite else R.string.menu_add_favourite
                 MenuItem(text = stringResource(favouriteText), onClick = onToggleFavourite)
                 MenuItem(text = stringResource(R.string.menu_app_info), onClick = onAppInfo)

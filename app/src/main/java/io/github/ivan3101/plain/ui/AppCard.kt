@@ -29,10 +29,19 @@ private val CardShape = RoundedCornerShape(10.dp)
 /** How much a selected card grows: 1.1 = 10% bigger. */
 private const val SelectedScale = 1.1f
 
+/** How a card looks, beyond the usual "grows with a white outline when selected". */
+enum class CardLook {
+    /** Plain card; selected look only when the remote's selection is on it. */
+    Normal,
+    /** Looks selected even without the selection, e.g. while its menu is open. */
+    Highlighted,
+    /** Being moved: amber outline, so it's clearly different from a normal selection. */
+    Moving,
+}
+
 /**
  * One app as a 16:9 card. When the remote's selection lands on it, it grows
  * slightly and gets a white outline, so you always know where you are.
- * [highlighted] keeps that look without the selection, e.g. while its menu is open.
  */
 @Composable
 fun AppCard(
@@ -40,12 +49,11 @@ fun AppCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    highlighted: Boolean = false,
+    look: CardLook = CardLook.Normal,
 ) {
-    val outline = Border(
-        border = BorderStroke(3.dp, MaterialTheme.colorScheme.border),
-        shape = CardShape,
-    )
+    val outlineColor = if (look == CardLook.Moving) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.border
+    val outline = Border(border = BorderStroke(3.dp, outlineColor), shape = CardShape)
+    val alwaysSelectedLook = look != CardLook.Normal
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -54,11 +62,11 @@ fun AppCard(
         colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         // scale/border = how it looks normally; focusedScale/focusedBorder = when selected.
         scale = CardDefaults.scale(
-            scale = if (highlighted) SelectedScale else 1f,
+            scale = if (alwaysSelectedLook) SelectedScale else 1f,
             focusedScale = SelectedScale,
         ),
         border = CardDefaults.border(
-            border = if (highlighted) outline else Border.None,
+            border = if (alwaysSelectedLook) outline else Border.None,
             focusedBorder = outline,
         ),
     ) {
