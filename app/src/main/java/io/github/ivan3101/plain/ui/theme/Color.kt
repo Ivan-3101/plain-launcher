@@ -5,8 +5,12 @@ import androidx.compose.ui.graphics.Color
 // Plain's palette. Colors are written as 0xAARRGGBB:
 // AA = opacity (FF = solid), then red, green and blue, each 00-FF.
 
-/** The screen behind everything: near-black, easy on the eyes in a dark room. */
-val Background = Color(0xFF0E0F11)
+/**
+ * The screen behind everything: pure black, so only the clock and the dock show. Chosen on the TV
+ * over a near-black (#0E0F11). On this LCD-type (QLED) screen black pixels block the backlight
+ * rather than switch off, but it still looks deepest; on OLED screens they'd be truly off.
+ */
+val Background = Color(0xFF000000)
 
 /** Cards and panels, one step lighter than the background. */
 val Card = Color(0xFF1A1B1F)

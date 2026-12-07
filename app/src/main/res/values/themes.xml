@@ -2,6 +2,6 @@
 
     <style name="Theme.Plain" parent="android:Theme.Material.NoActionBar">
         <!-- Shown for a moment before Compose draws; match Background in Color.kt to avoid a flash. -->
-        <item name="android:windowBackground">#FF0E0F11</item>
+        <item name="android:windowBackground">#FF000000</item>
     </style>
 </resources>
