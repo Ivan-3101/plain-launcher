@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Plain</string>
+    <!-- Shown briefly if an app can't be opened. %1$s is the app's name. -->
+    <string name="app_open_failed">Couldn\'t open %1$s</string>
 </resources>

@@ -20,9 +20,13 @@ import io.github.ivan3101.plain.ui.theme.PlainTheme
 /** How many cards fit across the screen. */
 private const val COLUMNS = 5
 
-/** Plain's home screen. For now: a grid of every app. */
+/** Plain's home screen. For now: a grid of every app. [onAppClick] runs when one is chosen. */
 @Composable
-fun HomeScreen(apps: List<AppInfo>, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    apps: List<AppInfo>,
+    onAppClick: (AppInfo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(COLUMNS),
         modifier = modifier.fillMaxSize(),
@@ -43,7 +47,7 @@ fun HomeScreen(apps: List<AppInfo>, modifier: Modifier = Modifier) {
         items(apps, key = { it.packageName }) { app ->
             AppCard(
                 app = app,
-                onClick = { /* Step 5: open the app */ },
+                onClick = { onAppClick(app) },
             )
         }
     }
@@ -55,6 +59,6 @@ private fun HomeScreenPreview() {
     val fakeApps = listOf("Netflix", "YouTube", "SmartTube", "Hotstar", "Prime Video", "Spotify", "Vyla TV")
         .map { name -> AppInfo(packageName = name, label = name, icon = ImageBitmap(128, 128), banner = null) }
     PlainTheme {
-        HomeScreen(fakeApps)
+        HomeScreen(apps = fakeApps, onAppClick = {})
     }
 }

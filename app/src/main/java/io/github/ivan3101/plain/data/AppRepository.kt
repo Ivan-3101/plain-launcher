@@ -27,6 +27,14 @@ class AppRepository(private val context: Context) {
             .sortedBy { it.label.lowercase() }
     }
 
+    /**
+     * The intent that opens [packageName], preferring its TV screen over its phone screen.
+     * Null if the app can't be opened (e.g. it was uninstalled or disabled since the list loaded).
+     */
+    fun launchIntentFor(packageName: String): Intent? =
+        packageManager.getLeanbackLaunchIntentForPackage(packageName)
+            ?: packageManager.getLaunchIntentForPackage(packageName)
+
     /** The message an app list sends: "open the main screen of an app in this category". */
     private fun launcherIntent(category: String) =
         Intent(Intent.ACTION_MAIN).addCategory(category)
