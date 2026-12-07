@@ -11,9 +11,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
@@ -29,6 +31,19 @@ class MainActivity : ComponentActivity() {
     // by viewModels(): Android creates the ViewModel the first time, and hands back
     // the same one if this Activity is recreated (e.g. after a configuration change).
     private val viewModel: HomeViewModel by viewModels()
+
+    // Counts Home presses while Plain is already open. It's Compose state, so the UI reacts to
+    // each change (PlainApp goes back to the dock and starts it fresh).
+    private var homePresses by mutableIntStateOf(0)
+
+    /**
+     * Android calls this, instead of starting a second Plain, when Plain is asked to open while it's
+     * already running (it's launchMode="singleTask"). Pressing Home sends a HOME intent this way.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses++
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +64,7 @@ class MainActivity : ComponentActivity() {
                         onAppInfo = ::openAppInfo,
                         onInputClick = ::openInput,
                         onOpenSettings = ::openSettings,
+                        homePresses = homePresses,
                     )
                 }
             }
