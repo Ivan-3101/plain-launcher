@@ -13,6 +13,13 @@
     <string name="section_favourites">Favourites</string>
     <string name="section_inputs">Inputs</string>
     <string name="section_all_apps">All apps</string>
+    <!-- Dock buttons -->
+    <string name="dock_inputs">Inputs</string>
+    <string name="dock_all_apps">All apps</string>
+    <string name="dock_settings">Settings</string>
+    <!-- Shown under the clock while a dock icon is being moved -->
+    <string name="dock_move_hint">◀ ▶ to move  ·  OK to finish  ·  Back to cancel</string>
+
     <!-- Shown in the Favourites title while a favourite is being moved -->
     <string name="move_hint">Favourites  ·  ◀ ▶ to move  ·  OK to finish</string>
 </resources>

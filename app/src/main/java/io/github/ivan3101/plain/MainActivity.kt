@@ -19,7 +19,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import io.github.ivan3101.plain.data.AppInfo
 import io.github.ivan3101.plain.data.TvInput
-import io.github.ivan3101.plain.ui.HomeScreen
+import io.github.ivan3101.plain.ui.DockHome
 import io.github.ivan3101.plain.ui.HomeViewModel
 import io.github.ivan3101.plain.ui.theme.PlainTheme
 
@@ -41,13 +41,15 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // Watch the ViewModel's state; this screen redraws whenever it changes.
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
-                    HomeScreen(
+                    DockHome(
                         state = state,
                         onAppClick = ::openApp,
                         onToggleFavourite = viewModel::toggleFavourite,
                         onSaveFavouriteOrder = viewModel::saveFavouriteOrder,
                         onAppInfo = ::openAppInfo,
-                        onInputClick = ::openInput,
+                        onOpenInputs = {},  // D3: the Inputs panel (openInput is kept for it)
+                        onOpenAllApps = {}, // D2: the All apps screen
+                        onOpenSettings = ::openSettings,
                     )
                 }
             }
@@ -79,6 +81,15 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
             showCouldNotOpen(app)
+        }
+    }
+
+    /** Opens Android's own Settings app. */
+    private fun openSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            showCouldNotOpen(getString(R.string.dock_settings))
         }
     }
 

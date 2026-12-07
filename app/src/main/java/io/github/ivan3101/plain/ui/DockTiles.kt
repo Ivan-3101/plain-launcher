@@ -1,0 +1,185 @@
+package io.github.ivan3101.plain.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import io.github.ivan3101.plain.data.AppInfo
+import io.github.ivan3101.plain.ui.theme.InterFamily
+
+/** A dock icon's size. 84 dp = 168 px on this TV; icons are loaded at 192 px, so they stay sharp. */
+internal val DockTileSize = 84.dp
+
+/** How far a selected icon rises. */
+private val DockLift = 10.dp
+
+/** Space between an icon and its name label above it (room for the lift). */
+internal val DockLabelGap = 20.dp
+
+/** The small dock buttons (Inputs, All apps, Settings). */
+internal val DockButtonSize = 64.dp
+
+private val TileShape = RoundedCornerShape(22.dp)
+private val ButtonShape = RoundedCornerShape(18.dp)
+
+/**
+ * One favourite in the dock: its name on top (shown only when raised) and its icon below.
+ * Raised = selected, menu open, or being moved: the icon lifts, grows, and gets an outline
+ * (amber while moving). [menu] is drawn next to the icon, so a long-press menu attaches to it.
+ * [modifier] goes on the outer column (list animations); [cardModifier] on the icon (focus handles).
+ */
+@Composable
+fun DockAppTile(
+    app: AppInfo,
+    look: CardLook,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    cardModifier: Modifier = Modifier,
+    menu: @Composable () -> Unit = {},
+) {
+    // The card reports its own focus here, as state we can read below.
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val raised = focused || look != CardLook.Normal
+    // Animate the lift and the label, so they glide instead of jumping.
+    val lift by animateDpAsState(if (raised) DockLift else 0.dp, label = "lift")
+    val labelAlpha by animateFloatAsState(if (raised) 1f else 0f, label = "labelAlpha")
+
+    val outlineColor = if (look == CardLook.Moving) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.border
+    val outline = Border(border = BorderStroke(3.dp, outlineColor), shape = TileShape)
+
+    // Fixed width: the column is exactly one icon wide, whatever the name's length.
+    Column(
+        modifier = modifier.width(DockTileSize),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = app.label,
+            style = DockLabelStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                // Let a long name draw wider than the icon (centred) without widening the column.
+                .wrapContentWidth(unbounded = true)
+                .alpha(labelAlpha),
+        )
+        Spacer(Modifier.height(DockLabelGap))
+        // offset moves the icon's position (not just its picture), so an attached menu moves too.
+        Box(modifier = Modifier.offset(y = -lift)) {
+            Card(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                interactionSource = interactions,
+                modifier = cardModifier.size(DockTileSize),
+                shape = CardDefaults.shape(shape = TileShape),
+                colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                scale = CardDefaults.scale(
+                    scale = if (look != CardLook.Normal) SelectedScale else 1f,
+                    focusedScale = SelectedScale,
+                ),
+                border = CardDefaults.border(
+                    border = if (look != CardLook.Normal) outline else Border.None,
+                    focusedBorder = outline,
+                ),
+            ) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = app.label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            menu()
+        }
+    }
+}
+
+/** A small square dock button: an icon over a one-word label (Inputs, All apps, Settings). */
+@Composable
+fun DockButton(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.size(DockButtonSize),
+        shape = CardDefaults.shape(shape = ButtonShape),
+        colors = CardDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.08f),
+            focusedContainerColor = Color.White.copy(alpha = 0.18f),
+        ),
+        scale = CardDefaults.scale(focusedScale = SelectedScale),
+        border = CardDefaults.border(
+            focusedBorder = Border(
+                border = BorderStroke(3.dp, MaterialTheme.colorScheme.border),
+                shape = ButtonShape,
+            ),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null, // the label says it
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(text = label, style = DockButtonLabelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private val DockLabelStyle = TextStyle(
+    fontFamily = InterFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 18.sp,
+    lineHeight = 22.sp,
+)
+
+private val DockButtonLabelStyle = TextStyle(
+    fontFamily = InterFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 11.sp,
+    lineHeight = 14.sp,
+)
