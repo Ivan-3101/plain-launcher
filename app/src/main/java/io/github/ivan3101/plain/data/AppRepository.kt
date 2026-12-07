@@ -1,12 +1,18 @@
 package io.github.ivan3101.plain.data
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 /** Finds the apps installed on the TV that can be opened. */
 class AppRepository(private val context: Context) {
@@ -25,6 +31,31 @@ class AppRepository(private val context: Context) {
             .filter { it.activityInfo.packageName != context.packageName } // don't list ourselves
             .map { toAppInfo(it) }                                         // only now load the images
             .sortedBy { it.label.lowercase() }
+    }
+
+    /**
+     * Emits every time an app is installed, removed, updated, or enabled/disabled.
+     *
+     * Android announces these with system-wide broadcasts. callbackFlow turns "Android calls
+     * our receiver" into a stream: the receiver is registered when someone starts collecting,
+     * and awaitClose unregisters it when they stop, so it can't leak.
+     */
+    fun packageChanges(): Flow<Unit> = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                trySend(Unit) // "something changed": the listener reloads everything anyway
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)  // enabled/disabled (e.g. TCL's updater)
+            addAction(Intent.ACTION_PACKAGE_REPLACED) // updated
+            addDataScheme("package")                  // these broadcasts carry "package:<name>"
+        }
+        // NOT_EXPORTED: other apps can't send us fake broadcasts; the system's still arrive.
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        awaitClose { context.unregisterReceiver(receiver) }
     }
 
     /**

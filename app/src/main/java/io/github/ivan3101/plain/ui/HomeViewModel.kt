@@ -8,6 +8,8 @@ import io.github.ivan3101.plain.data.AppInfo
 import io.github.ivan3101.plain.data.AppRepository
 import io.github.ivan3101.plain.data.FavouritesStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +22,7 @@ import kotlinx.coroutines.withContext
  * Holds the home screen's state and the logic that changes it.
  * The screen only draws [uiState]; it never loads or decides anything itself.
  */
+@OptIn(FlowPreview::class) // debounce() is marked "preview": stable in practice, API may still change
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AppRepository(application)
@@ -55,6 +58,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         loadApps()
+        // Keep the list live: reload when apps are installed, removed, updated or disabled.
+        viewModelScope.launch {
+            repository.packageChanges()
+                // Changes come in bursts (an update is "removed" then "added" a split second
+                // apart): wait until things have been quiet for half a second, then reload once.
+                .debounce(500)
+                .collect { loadApps() }
+        }
     }
 
     /** Loads the app list in the background, then publishes it. */
