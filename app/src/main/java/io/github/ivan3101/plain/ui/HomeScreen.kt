@@ -1,6 +1,8 @@
 package io.github.ivan3101.plain.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -54,8 +55,8 @@ fun HomeScreen(
     // Loading takes a fraction of a second: show just the background rather than a flickering spinner.
     if (state.isLoading) return
 
-    // Which app's long-press menu is open; null when none is.
-    var menuFor by remember { mutableStateOf<AppInfo?>(null) }
+    // NEW: which card's menu is open (app + section, since an app can be in both); null if none.
+    var menuFor by remember { mutableStateOf<MenuTarget?>(null) }
 
     // One focus handle per favourite card, looked up by package name, so code can select any
     // of them. A plain map, not state: adding a handle doesn't need the screen to redraw.
@@ -73,6 +74,17 @@ fun HomeScreen(
     // Attach the handle only to the starting card; every other card gets a plain Modifier.
     fun Modifier.startingCard(isStartingCard: Boolean): Modifier =
         if (isStartingCard) this.focusRequester(firstCardFocus) else this
+
+    fun isFavourite(app: AppInfo) = state.favourites.any { it.packageName == app.packageName }
+
+    // What the menu's "Add/Remove from favourites" does for a card.
+    fun toggleFavourite(target: MenuTarget, app: AppInfo) {
+        // Removing from the favourites row: its card vanishes, so pick where the selection goes
+        // BEFORE it disappears. (From All apps the card stays, and so does the selection.)
+        if (target.inFavourites) pendingSelection = selectionAfterRemoving(app, state.favourites)
+        onToggleFavourite(app)
+        menuFor = null
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(COLUMNS),
@@ -106,10 +118,16 @@ fun HomeScreen(
                 ) {
                     itemsIndexed(state.favourites, key = { _, app -> app.packageName }) { index, app ->
                         val isStartingCard = index == 0
-                        AppCard(
+                        val target = MenuTarget(app.packageName, inFavourites = true)
+                        AppCardWithMenu(
                             app = app,
+                            menuOpen = menuFor == target,
+                            isFavourite = true,
                             onClick = { onAppClick(app) },
-                            onLongClick = { menuFor = app },
+                            onLongClick = { menuFor = target },
+                            onToggleFavourite = { toggleFavourite(target, app) },
+                            onAppInfo = { onAppInfo(app); menuFor = null },
+                            onDismissMenu = { menuFor = null },
                             modifier = Modifier
                                 .width(FavouriteCardWidth)
                                 .focusRequester(favouriteFocus.getOrPut(app.packageName) { FocusRequester() })
@@ -126,36 +144,22 @@ fun HomeScreen(
         sectionTitle("All apps", modifier = Modifier.padding(top = 8.dp))
         itemsIndexed(state.allApps, key = { _, app -> app.packageName }) { index, app ->
             val isStartingCard = !startOnFavourites && index == 0
-            AppCard(
+            val target = MenuTarget(app.packageName, inFavourites = false)
+            AppCardWithMenu(
                 app = app,
+                menuOpen = menuFor == target,
+                isFavourite = isFavourite(app),
                 onClick = { onAppClick(app) },
-                onLongClick = { menuFor = app },
+                onLongClick = { menuFor = target },
+                onToggleFavourite = { toggleFavourite(target, app) },
+                onAppInfo = { onAppInfo(app); menuFor = null },
+                onDismissMenu = { menuFor = null },
                 modifier = Modifier.startingCard(isStartingCard),
             )
             if (isStartingCard) {
                 SelectOnce(firstCardFocus, initialFocusDone) { initialFocusDone = true }
             }
         }
-    }
-
-    // ?.let: only when a menu should be open, show it for that app.
-    menuFor?.let { app ->
-        val isFavourite = state.favourites.any { it.packageName == app.packageName }
-        AppMenu(
-            app = app,
-            isFavourite = isFavourite,
-            onToggleFavourite = {
-                // Work out where the selection should go BEFORE the card disappears.
-                if (isFavourite) pendingSelection = selectionAfterRemoving(app, state.favourites)
-                onToggleFavourite(app)
-                menuFor = null
-            },
-            onAppInfo = {
-                onAppInfo(app)
-                menuFor = null
-            },
-            onDismiss = { menuFor = null },
-        )
     }
 
     // After a removal: once the card is really gone, select the one that took its place.
@@ -171,6 +175,45 @@ fun HomeScreen(
         }
     }
 }
+
+/**
+ * NEW: a card with its long-press menu. The Box stacks them in the same slot, so the menu
+ * (a Popup) positions itself relative to this card. While the menu is open the card stays
+ * highlighted, even though the selection has moved into the menu.
+ */
+@Composable
+private fun AppCardWithMenu(
+    app: AppInfo,
+    menuOpen: Boolean,
+    isFavourite: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleFavourite: () -> Unit,
+    onAppInfo: () -> Unit,
+    onDismissMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box {
+        AppCard(
+            app = app,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            highlighted = menuOpen,
+            modifier = modifier,
+        )
+        if (menuOpen) {
+            AppMenu(
+                isFavourite = isFavourite,
+                onToggleFavourite = onToggleFavourite,
+                onAppInfo = onAppInfo,
+                onDismiss = onDismissMenu,
+            )
+        }
+    }
+}
+
+/** NEW: identifies one card on screen: which app, and whether it's the one in the favourites row. */
+private data class MenuTarget(val packageName: String, val inFavourites: Boolean)
 
 /** After removing favourite [removed], select favourite [next], or the first app if [next] is null. */
 private data class PendingSelection(val removed: String, val next: String?)
