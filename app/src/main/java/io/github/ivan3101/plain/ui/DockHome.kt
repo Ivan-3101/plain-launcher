@@ -27,18 +27,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -60,7 +63,18 @@ private val DockHeight = 120.dp
 /** Total height of the dock area: the dock plus room above it for the selected icon's name. */
 private val DockAreaHeight = DockHeight + 24.dp
 
-private val DockShape = RoundedCornerShape(30.dp)
+/** The dock's corner rounding. */
+private val DockCornerRadius = 30.dp
+private val DockShape = RoundedCornerShape(DockCornerRadius)
+
+/** The dock's outline, drawn just inside its edge. */
+private val DockBorderWidth = 1.dp
+
+/** The dock's see-through fill, drawn over the plain background. */
+private val DockFill = Color.White.copy(alpha = 0.06f)
+
+/** The dock's outline colour. */
+private val DockBorderColor = Color.White.copy(alpha = 0.09f)
 
 /** Where the selection starts when the dock home screen appears. */
 enum class DockFocus {
@@ -74,31 +88,79 @@ enum class DockFocus {
 private val RowEdgeRoom = 28.dp
 
 /**
- * Softly fades this row's left and/or right end, so icons scrolling out dissolve instead of being
- * cut off. [fadeStart]/[fadeEnd] are read while drawing (e.g. "is there more to scroll to on this
- * side?"), so a fade appears and disappears as the row scrolls, without recomposing anything.
+ * Softly fades the dock's icon row at its left and/or right end, so icons scrolling out dissolve
+ * into the dock instead of being cut off.
+ *
+ * Drawn the cheap way: the dock is painted back over the icons with a gradient, solid at the edge
+ * and clear [RowEdgeRoom] further in. On a plain background, [dockColor] (the dock's see-through
+ * fill as it actually looks) matches the dock exactly, so the icons appear to fade out. (The first
+ * version erased the icons through a separate off-screen layer instead; measured on this TV, that
+ * made every frame about 12 ms slower.)
+ *
+ * Only the dock itself is covered: the bottom part of this row, not the name labels above it.
+ * [fadeStart]/[fadeEnd] are read while drawing ("is there more to scroll to on this side?"), so a
+ * fade appears and disappears as the row scrolls without recomposing anything.
  */
-private fun Modifier.fadeEdges(fadeStart: () -> Boolean, fadeEnd: () -> Boolean): Modifier = this
-    // Draw the row into its own layer first, so the fade only erases the row, not what's behind it.
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
+private fun Modifier.fadeEdges(
+    dockColor: Color,
+    backgroundColor: Color,
+    fadeStart: () -> Boolean,
+    fadeEnd: () -> Boolean,
+): Modifier =
+    // drawWithCache: work out the shapes and gradients once (per size), then reuse them every frame.
+    drawWithCache {
         val fade = RowEdgeRoom.toPx()
-        // DstIn: keep what's already drawn only where the gradient is solid; erase where it's clear.
-        if (fadeStart()) {
-            drawRect(
-                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
-                size = Size(fade, size.height),
-                blendMode = BlendMode.DstIn,
-            )
-        }
-        if (fadeEnd()) {
-            drawRect(
-                brush = Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
-                topLeft = Offset(size.width - fade, 0f),
-                size = Size(fade, size.height),
-                blendMode = BlendMode.DstIn,
-            )
+        val border = DockBorderWidth.toPx()
+        val top = size.height - DockHeight.toPx() // the dock is the bottom part of the row
+        val height = DockHeight.toPx()
+        val radius = DockCornerRadius.toPx()
+
+        // LEFT END. The row's left edge is the dock's left edge, where the dock has rounded corners.
+        // The fade shape is the dock's own outline, made extra wide so its right-hand corners fall
+        // where the gradient is already clear (beyond its end point a gradient stays clear).
+        val leftWidth = fade + 2 * radius
+        val startFade = Brush.horizontalGradient(listOf(dockColor, dockColor.copy(alpha = 0f)), startX = 0f, endX = fade)
+        val startOutline = Brush.horizontalGradient(listOf(DockBorderColor, DockBorderColor.copy(alpha = 0f)), startX = 0f, endX = fade)
+        // An icon scrolling out is a rectangle, so its corners also poke into the pockets just
+        // outside the dock's rounded corners. Those should always look like plain background:
+        // a fixed shape, "the end of the dock's box, minus the dock's rounded shape".
+        val cornerPockets = Path.combine(
+            operation = PathOperation.Difference,
+            path1 = Path().apply { addRect(Rect(0f, top, radius, top + height)) },
+            path2 = Path().apply { addRoundRect(RoundRect(0f, top, leftWidth, top + height, CornerRadius(radius))) },
+        )
+
+        // RIGHT END. The dock carries on past the row's right end (divider, buttons): no corners,
+        // and the icons never reach its top and bottom outline, so a plain rectangle inside it.
+        val endFade = Brush.horizontalGradient(listOf(dockColor.copy(alpha = 0f), dockColor), startX = size.width - fade, endX = size.width)
+
+        onDrawWithContent {
+            drawContent()
+            if (fadeStart()) {
+                drawPath(cornerPockets, color = backgroundColor)
+                drawRoundRect(
+                    brush = startFade,
+                    topLeft = Offset(0f, top),
+                    size = Size(leftWidth, height),
+                    cornerRadius = CornerRadius(radius),
+                )
+                // Put the dock's outline back on top, just as the dock draws it: a 1 dp line, half a
+                // line-width in from the edge, so it sits inside the shape.
+                drawRoundRect(
+                    brush = startOutline,
+                    topLeft = Offset(border / 2, top + border / 2),
+                    size = Size(leftWidth - border, height - border),
+                    cornerRadius = CornerRadius(radius - border / 2),
+                    style = Stroke(width = border),
+                )
+            }
+            if (fadeEnd()) {
+                drawRect(
+                    brush = endFade,
+                    topLeft = Offset(size.width - fade, top + border),
+                    size = Size(fade, height - 2 * border),
+                )
+            }
         }
     }
 
@@ -165,7 +227,6 @@ fun DockHome(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .plainBackground()
             // While moving, the remote drives the move (shared logic in FavouritesLogic.kt).
             .onPreviewKeyEvent { event ->
                 val session = moving ?: return@onPreviewKeyEvent false
@@ -193,14 +254,17 @@ fun DockHome(
             Spacer(Modifier.height(20.dp))
 
             // THE DOCK: the frosted surface, with the icons and buttons on top of it.
+            // The dock's see-through fill, as it looks over the plain background: a solid colour.
+            // compositeOver = "this translucent colour on top of that one". The edge fades use it.
+            val dockColor = DockFill.compositeOver(MaterialTheme.colorScheme.background)
             Box(modifier = Modifier.fillMaxWidth().height(DockAreaHeight)) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(DockHeight)
-                        .background(Color.White.copy(alpha = 0.06f), DockShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.09f), DockShape),
+                        .background(DockFill, DockShape)
+                        .border(DockBorderWidth, DockBorderColor, DockShape),
                 )
                 Row(
                     modifier = Modifier.fillMaxSize().padding(end = 20.dp),
@@ -212,6 +276,8 @@ fun DockHome(
                         modifier = Modifier
                             .weight(1f)
                             .fadeEdges(
+                                dockColor = dockColor,
+                                backgroundColor = MaterialTheme.colorScheme.background,
                                 fadeStart = { rowState.canScrollBackward },
                                 fadeEnd = { rowState.canScrollForward },
                             ),
@@ -340,20 +406,6 @@ fun DockHome(
             pendingSelection = null
         }
     }
-}
-
-/** The background glow's colour: a touch lighter than the background. */
-private val GlowColor = Color(0xFF1A1D24)
-
-/** Plain's backdrop for every screen: a soft glow, lighter towards the top left, behind everything. */
-internal fun Modifier.plainBackground(): Modifier = drawBehind {
-    drawRect(
-        Brush.radialGradient(
-            colors = listOf(GlowColor, Color.Transparent),
-            center = Offset(size.width * 0.2f, size.height * 0.1f),
-            radius = size.width * 0.75f,
-        )
-    )
 }
 
 private val HintStyle = TextStyle(
