@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -30,6 +33,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -38,14 +42,19 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.ivan3101.plain.R
 import io.github.ivan3101.plain.data.AppInfo
 import io.github.ivan3101.plain.data.TvInput
+import io.github.ivan3101.plain.ui.theme.InterFamily
 import io.github.ivan3101.plain.ui.theme.PlainTheme
+import kotlinx.coroutines.launch
 
 /** How many cards fit across the screen in "All apps". */
 private const val COLUMNS = 5
@@ -202,60 +211,78 @@ fun HomeScreen(
     val inputsTitle = stringResource(R.string.section_inputs)
     val allAppsTitle = stringResource(R.string.section_all_apps)
 
+    // The whole screen's scroll position, so code can scroll it (back to the top, below).
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    // For the top row: whenever the selection enters it (including at startup), scroll the
+    // screen all the way up, so the clock keeps its margin instead of being nudged to the edge.
+    fun Modifier.scrollToTopWhenSelected(isTopRow: Boolean): Modifier =
+        if (!isTopRow) this else onFocusChanged { focus ->
+            if (focus.hasFocus) scope.launch { gridState.animateScrollToItem(0) }
+        }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(COLUMNS),
+        state = gridState,
         modifier = modifier
             .fillMaxSize()
             .onPreviewKeyEvent { handleMoveKey(it) },
         // Keep content away from the screen edges: TVs can crop the outer few percent.
         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // The time and date, full width, at the very top.
         item(span = { GridItemSpan(maxLineSpan) }) {
-            ClockHeader(modifier = Modifier.padding(bottom = 12.dp))
+            ClockHeader()
         }
 
         if (startOnFavourites) {
-            sectionTitle(favouritesTitle)
-            // The whole row is one full-width item of the grid.
+            // Title + row as one full-width item, so the title sits right above its row.
             item(span = { GridItemSpan(maxLineSpan) }) {
-                LazyRow(
-                    state = rowState,
-                    modifier = Modifier.rowFocusFence(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    // Room for a selected card to grow without its outline being cut off.
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                Column(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    itemsIndexed(shownFavourites, key = { _, app -> app.packageName }) { index, app ->
-                        val isStartingCard = index == 0
-                        val target = MenuTarget(app.packageName, inFavourites = true)
-                        AppCardWithMenu(
-                            app = app,
-                            look = when {
-                                isMoving && moving?.packageName == app.packageName -> CardLook.Moving
-                                menuFor == target -> CardLook.Highlighted
-                                else -> CardLook.Normal
-                            },
-                            menuOpen = menuFor == target,
-                            isFavourite = true,
-                            onClick = { onAppClick(app) },
-                            onLongClick = { menuFor = target },
-                            onToggleFavourite = { toggleFavourite(target, app) },
-                            onAppInfo = { onAppInfo(app); menuFor = null },
-                            onMove = { startMoving(app) },
-                            onDismissMenu = { menuFor = null },
-                            // Slide smoothly to a new spot when the order changes (moves, adds,
-                            // removes) instead of jumping. Must go on the item's outermost layout.
-                            modifier = Modifier.animateItem(),
-                            cardModifier = Modifier
-                                .width(FavouriteCardWidth)
-                                .focusRequester(favouriteFocus.getOrPut(app.packageName) { FocusRequester() })
-                                .startingCard(isStartingCard),
-                        )
-                        if (isStartingCard) {
-                            SelectOnce(firstCardFocus, initialFocusDone) { initialFocusDone = true }
+                    SectionTitle(favouritesTitle)
+                    LazyRow(
+                        state = rowState,
+                        modifier = Modifier
+                            .scrollToTopWhenSelected(isTopRow = true)
+                            .rowFocusFence(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        // Room for a selected card to grow without its outline being cut off.
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        itemsIndexed(shownFavourites, key = { _, app -> app.packageName }) { index, app ->
+                            val isStartingCard = index == 0
+                            val target = MenuTarget(app.packageName, inFavourites = true)
+                            AppCardWithMenu(
+                                app = app,
+                                look = when {
+                                    isMoving && moving?.packageName == app.packageName -> CardLook.Moving
+                                    menuFor == target -> CardLook.Highlighted
+                                    else -> CardLook.Normal
+                                },
+                                menuOpen = menuFor == target,
+                                isFavourite = true,
+                                onClick = { onAppClick(app) },
+                                onLongClick = { menuFor = target },
+                                onToggleFavourite = { toggleFavourite(target, app) },
+                                onAppInfo = { onAppInfo(app); menuFor = null },
+                                onMove = { startMoving(app) },
+                                onDismissMenu = { menuFor = null },
+                                // Slide smoothly to a new spot when the order changes (moves, adds,
+                                // removes) instead of jumping. Must go on the item's outermost layout.
+                                modifier = Modifier.animateItem(),
+                                cardModifier = Modifier
+                                    .width(FavouriteCardWidth)
+                                    .focusRequester(favouriteFocus.getOrPut(app.packageName) { FocusRequester() })
+                                    .startingCard(isStartingCard),
+                            )
+                            if (isStartingCard) {
+                                SelectOnce(firstCardFocus, initialFocusDone) { initialFocusDone = true }
+                            }
                         }
                     }
                 }
@@ -263,26 +290,34 @@ fun HomeScreen(
         }
 
         if (state.inputs.isNotEmpty()) {
-            sectionTitle(inputsTitle, modifier = Modifier.padding(top = 8.dp))
             item(span = { GridItemSpan(maxLineSpan) }) {
-                LazyRow(
-                    modifier = Modifier.rowFocusFence(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    // Room for a selected tile to grow without its outline being cut off.
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                Column(
+                    modifier = Modifier.padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(state.inputs, key = { it.id }) { input ->
-                        InputCard(
-                            input = input,
-                            onClick = { onInputClick(input) },
-                            modifier = Modifier.size(width = InputCardWidth, height = InputCardHeight),
-                        )
+                    SectionTitle(inputsTitle)
+                    LazyRow(
+                        modifier = Modifier
+                            // Top row only if there are no favourites above it.
+                            .scrollToTopWhenSelected(isTopRow = !startOnFavourites)
+                            .rowFocusFence(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        // Room for a selected tile to grow without its outline being cut off.
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        items(state.inputs, key = { it.id }) { input ->
+                            InputCard(
+                                input = input,
+                                onClick = { onInputClick(input) },
+                                modifier = Modifier.size(width = InputCardWidth, height = InputCardHeight),
+                            )
+                        }
                     }
                 }
             }
         }
 
-        sectionTitle(allAppsTitle, modifier = Modifier.padding(top = 8.dp))
+        sectionTitle(allAppsTitle, modifier = Modifier.padding(top = 12.dp))
         itemsIndexed(state.allApps, key = { _, app -> app.packageName }) { index, app ->
             val isStartingCard = !startOnFavourites && index == 0
             val target = MenuTarget(app.packageName, inFavourites = false)
@@ -432,14 +467,28 @@ private fun SelectOnce(focusRequester: FocusRequester, alreadyDone: Boolean, onD
 /** A section heading that spans the full width of the grid instead of sitting in one cell. */
 private fun LazyGridScope.sectionTitle(text: String, modifier: Modifier = Modifier) {
     item(span = { GridItemSpan(maxLineSpan) }) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier,
-        )
+        SectionTitle(text, modifier)
     }
 }
+
+/** A section heading ("Favourites", "Inputs", "All apps"): quiet, so it labels without competing. */
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = SectionTitleStyle,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+private val SectionTitleStyle = TextStyle(
+    fontFamily = InterFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 16.sp,
+    lineHeight = 20.sp,
+    letterSpacing = 0.4.sp,
+)
 
 @Preview(widthDp = 960, heightDp = 540)
 @Composable

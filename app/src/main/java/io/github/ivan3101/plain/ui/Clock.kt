@@ -9,7 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ivan3101.plain.ui.theme.ClockFamily
+import io.github.ivan3101.plain.ui.theme.InterFamily
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
@@ -41,13 +46,14 @@ fun ClockHeader(modifier: Modifier = Modifier) {
         Row {
             Text(
                 text = time,
-                style = MaterialTheme.typography.displayMedium,
+                style = TimeStyle,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.alignByBaseline(), // line the text bottoms up
             )
             if (!is24Hour) {
                 Text(
                     text = now.format(AM_PM),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = SmallStyle.copy(fontSize = 22.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .alignByBaseline()
@@ -57,11 +63,29 @@ fun ClockHeader(modifier: Modifier = Modifier) {
         }
         Text(
             text = date,
-            style = MaterialTheme.typography.titleMedium,
+            style = SmallStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
+
+/** Large and light: the clock is the one "statement" on screen. lineHeight = fontSize trims the
+ *  invisible space above and below the digits, so the date can sit right underneath. */
+private val TimeStyle = TextStyle(
+    fontFamily = ClockFamily,
+    fontWeight = FontWeight.Light,
+    fontSize = 64.sp,
+    lineHeight = 64.sp,
+    letterSpacing = (-1).sp,
+)
+
+/** The date (and AM/PM): quieter, in the secondary text colour. */
+private val SmallStyle = TextStyle(
+    fontFamily = InterFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 18.sp,
+    lineHeight = 22.sp,
+)
 
 // Patterns: h = hour 1-12, HH = hour 00-23, mm = minutes, a = AM/PM,
 // EEEE = weekday name, d = day of month, MMMM = month name. Names use the TV's language.
