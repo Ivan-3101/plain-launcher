@@ -28,12 +28,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -55,6 +60,38 @@ private val DockHeight = 120.dp
 private val DockAreaHeight = DockHeight + 24.dp
 
 private val DockShape = RoundedCornerShape(30.dp)
+
+/** Space between the dock's ends and its first/last icon. Also the width of the edge fades. */
+private val RowEdgeRoom = 28.dp
+
+/**
+ * Softly fades this row's left and/or right end, so icons scrolling out dissolve instead of being
+ * cut off. [fadeStart]/[fadeEnd] are read while drawing (e.g. "is there more to scroll to on this
+ * side?"), so a fade appears and disappears as the row scrolls, without recomposing anything.
+ */
+private fun Modifier.fadeEdges(fadeStart: () -> Boolean, fadeEnd: () -> Boolean): Modifier = this
+    // Draw the row into its own layer first, so the fade only erases the row, not what's behind it.
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val fade = RowEdgeRoom.toPx()
+        // DstIn: keep what's already drawn only where the gradient is solid; erase where it's clear.
+        if (fadeStart()) {
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
+                size = Size(fade, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (fadeEnd()) {
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                topLeft = Offset(size.width - fade, 0f),
+                size = Size(fade, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 /**
  * Plain's home screen (the "Dock" design): mostly empty space, a large clock on the left,
@@ -160,16 +197,26 @@ fun DockHome(
                         .border(1.dp, Color.White.copy(alpha = 0.09f), DockShape),
                 )
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                    modifier = Modifier.fillMaxSize().padding(end = 20.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     // The favourites. Taller than the dock: the name of the selected icon sits above it.
                     LazyRow(
                         state = rowState,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fadeEdges(
+                                fadeStart = { rowState.canScrollBackward },
+                                fadeEnd = { rowState.canScrollForward },
+                            ),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        // Sides: room for a selected icon to grow. Bottom: centres the icons in the dock.
-                        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = (DockHeight - DockTileSize) / 2),
+                        // Sides: the dock's margin lives inside the row, so a selected icon's name can
+                        // spill past the end icons without being clipped. Bottom: centres the icons.
+                        contentPadding = PaddingValues(
+                            start = RowEdgeRoom,
+                            end = RowEdgeRoom,
+                            bottom = (DockHeight - DockTileSize) / 2,
+                        ),
                     ) {
                         itemsIndexed(shownFavourites, key = { _, app -> app.packageName }) { index, app ->
                             val isStartingIcon = index == 0
@@ -208,7 +255,7 @@ fun DockHome(
                     // A thin divider between the apps and the buttons.
                     Box(
                         modifier = Modifier
-                            .padding(start = 12.dp, end = 20.dp, bottom = (DockHeight - 48.dp) / 2)
+                            .padding(end = 20.dp, bottom = (DockHeight - 48.dp) / 2)
                             .width(1.dp)
                             .height(48.dp)
                             .background(Color.White.copy(alpha = 0.14f)),
