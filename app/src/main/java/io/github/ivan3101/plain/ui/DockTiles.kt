@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -55,6 +57,17 @@ internal val DockButtonSize = 64.dp
 
 private val TileShape = RoundedCornerShape(22.dp)
 private val ButtonShape = RoundedCornerShape(18.dp)
+
+/**
+ * The dock is a single row with nothing above or below it, so Up and Down never move the selection
+ * away from a dock item. ("Cancel" = stay here.) Without this, the selected icon's lift, which
+ * really moves it up, makes its neighbours look like they're "below" it, and Down hops sideways
+ * between them.
+ */
+private fun Modifier.leftRightOnly(): Modifier = focusProperties {
+    up = FocusRequester.Cancel
+    down = FocusRequester.Cancel
+}
 
 /**
  * One favourite in the dock: its name on top (shown only when raised) and its icon below.
@@ -108,7 +121,7 @@ fun DockAppTile(
                 onClick = onClick,
                 onLongClick = onLongClick,
                 interactionSource = interactions,
-                modifier = cardModifier.size(DockTileSize),
+                modifier = cardModifier.leftRightOnly().size(DockTileSize),
                 shape = CardDefaults.shape(shape = TileShape),
                 colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 scale = CardDefaults.scale(
@@ -148,7 +161,7 @@ fun DockButton(
     val selectedColor = Color.White.copy(alpha = 0.18f)
     Card(
         onClick = onClick,
-        modifier = modifier.size(DockButtonSize),
+        modifier = modifier.leftRightOnly().size(DockButtonSize),
         shape = CardDefaults.shape(shape = ButtonShape),
         colors = CardDefaults.colors(
             containerColor = if (highlighted) selectedColor else Color.White.copy(alpha = 0.08f),
