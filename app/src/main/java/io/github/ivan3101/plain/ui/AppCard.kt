@@ -34,10 +34,12 @@ private val CardShape = RoundedCornerShape(10.dp)
 fun AppCard(
     app: AppInfo,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier.aspectRatio(16f / 9f),
         shape = CardDefaults.shape(shape = CardShape),
         colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),

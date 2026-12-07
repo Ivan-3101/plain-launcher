@@ -1,7 +1,10 @@
 package io.github.ivan3101.plain
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,7 +40,12 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // Watch the ViewModel's state; this screen redraws whenever it changes.
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
-                    HomeScreen(state = state, onAppClick = ::openApp)
+                    HomeScreen(
+                        state = state,
+                        onAppClick = ::openApp,
+                        onToggleFavourite = viewModel::toggleFavourite,
+                        onAppInfo = ::openAppInfo,
+                    )
                 }
             }
         }
@@ -54,6 +62,19 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
             // The app disappeared between finding the intent and starting it.
+            showCouldNotOpen(app)
+        }
+    }
+
+    /** Opens Android's settings page for [app]: storage, permissions, force stop, uninstall. */
+    private fun openAppInfo(app: AppInfo) {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", app.packageName, null),
+        )
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
             showCouldNotOpen(app)
         }
     }

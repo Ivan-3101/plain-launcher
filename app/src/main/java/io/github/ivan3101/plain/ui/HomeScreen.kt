@@ -38,15 +38,23 @@ private const val COLUMNS = 5
 /** Favourite cards are bigger than "All apps" cards: they're what you open most. */
 private val FavouriteCardWidth = 196.dp
 
-/** Plain's home screen: favourites on top, then every app. [onAppClick] runs when one is chosen. */
+/**
+ * Plain's home screen: favourites on top, then every app.
+ * [onAppClick] runs when one is chosen; the others run from the long-press menu.
+ */
 @Composable
 fun HomeScreen(
     state: HomeUiState,
     onAppClick: (AppInfo) -> Unit,
+    onToggleFavourite: (AppInfo) -> Unit,
+    onAppInfo: (AppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Loading takes a fraction of a second: show just the background rather than a flickering spinner.
     if (state.isLoading) return
+
+    // Which app's long-press menu is open; null when none is.
+    var menuFor by remember { mutableStateOf<AppInfo?>(null) }
 
     // A handle for whichever card should be selected when Plain opens:
     // the first favourite, or the first app if there are no favourites.
@@ -94,6 +102,7 @@ fun HomeScreen(
                         AppCard(
                             app = app,
                             onClick = { onAppClick(app) },
+                            onLongClick = { menuFor = app },
                             modifier = Modifier
                                 .width(FavouriteCardWidth)
                                 .startingCard(isStartingCard),
@@ -112,12 +121,30 @@ fun HomeScreen(
             AppCard(
                 app = app,
                 onClick = { onAppClick(app) },
+                onLongClick = { menuFor = app },
                 modifier = Modifier.startingCard(isStartingCard),
             )
             if (isStartingCard) {
                 SelectOnce(firstCardFocus, initialFocusDone) { initialFocusDone = true }
             }
         }
+    }
+
+    // ?.let: only when a menu should be open, show it for that app.
+    menuFor?.let { app ->
+        AppMenu(
+            app = app,
+            isFavourite = state.favourites.any { it.packageName == app.packageName },
+            onToggleFavourite = {
+                onToggleFavourite(app)
+                menuFor = null
+            },
+            onAppInfo = {
+                onAppInfo(app)
+                menuFor = null
+            },
+            onDismiss = { menuFor = null },
+        )
     }
 }
 
@@ -156,6 +183,8 @@ private fun HomeScreenPreview() {
         HomeScreen(
             state = HomeUiState(isLoading = false, favourites = fakeApps.take(4), allApps = fakeApps),
             onAppClick = {},
+            onToggleFavourite = {},
+            onAppInfo = {},
         )
     }
 }

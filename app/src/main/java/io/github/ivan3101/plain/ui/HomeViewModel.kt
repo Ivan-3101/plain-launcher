@@ -68,6 +68,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Adds [app] to the end of the favourites, or removes it if it's already one. */
+    fun toggleFavourite(app: AppInfo) {
+        viewModelScope.launch {
+            favouritesStore.update { current ->
+                if (app.packageName in current) current - app.packageName
+                else current + app.packageName
+            }
+        }
+    }
+
     /** The intent that opens [app], or null if it can't be opened. */
     fun launchIntentFor(app: AppInfo): Intent? = repository.launchIntentFor(app.packageName)
 }
