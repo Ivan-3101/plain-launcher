@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.ivan3101.plain.data.AppInfo
 import io.github.ivan3101.plain.data.AppRepository
 import io.github.ivan3101.plain.data.FavouritesStore
+import io.github.ivan3101.plain.data.InputRepository
+import io.github.ivan3101.plain.data.TvInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -27,16 +29,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AppRepository(application)
     private val favouritesStore = FavouritesStore(application)
+    private val inputRepository = InputRepository(application)
 
     /** Installed apps; null until the first load finishes. */
     private val installedApps = MutableStateFlow<List<AppInfo>?>(null)
 
+    /** The TV's inputs (HDMI ports, tuner). They don't change while the TV is on: loaded once. */
+    private val inputs = MutableStateFlow<List<TvInput>>(emptyList())
+
     /**
-     * The screen's state, rebuilt whenever the installed apps OR the favourites change.
-     * combine: watch both sources and merge their latest values into one HomeUiState.
+     * The screen's state, rebuilt whenever the installed apps, the favourites OR the inputs change.
+     * combine: watch all three sources and merge their latest values into one HomeUiState.
      */
     val uiState: StateFlow<HomeUiState> =
-        combine(installedApps, favouritesStore.favourites) { apps, favouriteNames ->
+        combine(installedApps, favouritesStore.favourites, inputs) { apps, favouriteNames, tvInputs ->
             if (apps == null) {
                 HomeUiState(isLoading = true)
             } else {
@@ -46,6 +52,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     isLoading = false,
                     // mapNotNull: look each name up, dropping any that aren't installed.
                     favourites = favouriteNames.mapNotNull { appsByPackage[it] },
+                    inputs = tvInputs,
                     allApps = apps,
                 )
             }
@@ -58,6 +65,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         loadApps()
+        viewModelScope.launch {
+            inputs.value = withContext(Dispatchers.IO) { inputRepository.loadInputs() }
+        }
         // Keep the list live: reload when apps are installed, removed, updated or disabled.
         viewModelScope.launch {
             repository.packageChanges()
@@ -98,4 +108,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The intent that opens [app], or null if it can't be opened. */
     fun launchIntentFor(app: AppInfo): Intent? = repository.launchIntentFor(app.packageName)
+
+    /** The request that switches the TV to [input]. */
+    fun launchIntentFor(input: TvInput): Intent = inputRepository.launchIntentFor(input)
 }

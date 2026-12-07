@@ -11,6 +11,7 @@
 
     <!-- Home screen section titles -->
     <string name="section_favourites">Favourites</string>
+    <string name="section_inputs">Inputs</string>
     <string name="section_all_apps">All apps</string>
     <!-- Shown in the Favourites title while a favourite is being moved -->
     <string name="move_hint">Favourites  ·  ◀ ▶ to move  ·  OK to finish</string>

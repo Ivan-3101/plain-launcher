@@ -23,6 +23,10 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- The apps that provide TV inputs (HDMI ports, tuner), so their names can be read. -->
+        <intent>
+            <action android:name="android.media.tv.TvInputService" />
+        </intent>
     </queries>
 
     <application

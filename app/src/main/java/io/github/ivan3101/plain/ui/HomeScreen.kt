@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -42,6 +44,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.ivan3101.plain.R
 import io.github.ivan3101.plain.data.AppInfo
+import io.github.ivan3101.plain.data.TvInput
 import io.github.ivan3101.plain.ui.theme.PlainTheme
 
 /** How many cards fit across the screen in "All apps". */
@@ -49,6 +52,26 @@ private const val COLUMNS = 5
 
 /** Favourite cards are bigger than "All apps" cards: they're what you open most. */
 private val FavouriteCardWidth = 196.dp
+
+/** Input tiles are compact: an icon and a short name. */
+private val InputCardWidth = 150.dp
+private val InputCardHeight = 56.dp
+
+/**
+ * A fence for a horizontal row: at either end, Left/Right stay put instead of the selection
+ * jumping to whatever card in another section is nearest that way. Up/Down still leave.
+ */
+private fun Modifier.rowFocusFence(): Modifier = this
+    .focusProperties {
+        onExit = {
+            if (requestedFocusDirection == FocusDirection.Left ||
+                requestedFocusDirection == FocusDirection.Right
+            ) {
+                cancelFocusChange()
+            }
+        }
+    }
+    .focusGroup()
 
 /**
  * Plain's home screen: favourites on top, then every app.
@@ -61,6 +84,7 @@ fun HomeScreen(
     onToggleFavourite: (AppInfo) -> Unit,
     onSaveFavouriteOrder: (List<String>) -> Unit,
     onAppInfo: (AppInfo) -> Unit,
+    onInputClick: (TvInput) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Loading takes a fraction of a second: show just the background rather than a flickering spinner.
@@ -175,6 +199,7 @@ fun HomeScreen(
     }
 
     val favouritesTitle = stringResource(if (isMoving) R.string.move_hint else R.string.section_favourites)
+    val inputsTitle = stringResource(R.string.section_inputs)
     val allAppsTitle = stringResource(R.string.section_all_apps)
 
     LazyVerticalGrid(
@@ -198,19 +223,7 @@ fun HomeScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 LazyRow(
                     state = rowState,
-                    // A fence: at either end of the row, Left/Right stay put instead of the
-                    // selection jumping to whatever card in "All apps" is nearest that way.
-                    modifier = Modifier
-                        .focusProperties {
-                            onExit = {
-                                if (requestedFocusDirection == FocusDirection.Left ||
-                                    requestedFocusDirection == FocusDirection.Right
-                                ) {
-                                    cancelFocusChange()
-                                }
-                            }
-                        }
-                        .focusGroup(),
+                    modifier = Modifier.rowFocusFence(),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     // Room for a selected card to grow without its outline being cut off.
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
@@ -244,6 +257,26 @@ fun HomeScreen(
                         if (isStartingCard) {
                             SelectOnce(firstCardFocus, initialFocusDone) { initialFocusDone = true }
                         }
+                    }
+                }
+            }
+        }
+
+        if (state.inputs.isNotEmpty()) {
+            sectionTitle(inputsTitle, modifier = Modifier.padding(top = 8.dp))
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LazyRow(
+                    modifier = Modifier.rowFocusFence(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    // Room for a selected tile to grow without its outline being cut off.
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    items(state.inputs, key = { it.id }) { input ->
+                        InputCard(
+                            input = input,
+                            onClick = { onInputClick(input) },
+                            modifier = Modifier.size(width = InputCardWidth, height = InputCardHeight),
+                        )
                     }
                 }
             }
@@ -420,6 +453,7 @@ private fun HomeScreenPreview() {
             onToggleFavourite = {},
             onSaveFavouriteOrder = {},
             onAppInfo = {},
+            onInputClick = {},
         )
     }
 }

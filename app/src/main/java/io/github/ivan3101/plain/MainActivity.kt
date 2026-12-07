@@ -18,6 +18,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import io.github.ivan3101.plain.data.AppInfo
+import io.github.ivan3101.plain.data.TvInput
 import io.github.ivan3101.plain.ui.HomeScreen
 import io.github.ivan3101.plain.ui.HomeViewModel
 import io.github.ivan3101.plain.ui.theme.PlainTheme
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
                         onToggleFavourite = viewModel::toggleFavourite,
                         onSaveFavouriteOrder = viewModel::saveFavouriteOrder,
                         onAppInfo = ::openAppInfo,
+                        onInputClick = ::openInput,
                     )
                 }
             }
@@ -80,7 +82,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showCouldNotOpen(app: AppInfo) {
-        Toast.makeText(this, getString(R.string.app_open_failed, app.label), Toast.LENGTH_SHORT).show()
+    /** Switches the TV to [input] (an HDMI port or Live TV), handled by TCL's TV app. */
+    private fun openInput(input: TvInput) {
+        try {
+            startActivity(viewModel.launchIntentFor(input))
+        } catch (e: ActivityNotFoundException) {
+            showCouldNotOpen(input.label)
+        }
+    }
+
+    private fun showCouldNotOpen(app: AppInfo) = showCouldNotOpen(app.label)
+
+    private fun showCouldNotOpen(name: String) {
+        Toast.makeText(this, getString(R.string.app_open_failed, name), Toast.LENGTH_SHORT).show()
     }
 }

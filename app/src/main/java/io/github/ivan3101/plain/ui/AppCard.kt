@@ -24,10 +24,11 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.ivan3101.plain.data.AppInfo
 
-private val CardShape = RoundedCornerShape(10.dp)
+/** Corner rounding for every card. internal: shared with InputCard, hidden outside the app. */
+internal val CardShape = RoundedCornerShape(10.dp)
 
 /** How much a selected card grows: 1.1 = 10% bigger. */
-private const val SelectedScale = 1.1f
+internal const val SelectedScale = 1.1f
 
 /** How a card looks, beyond the usual "grows with a white outline when selected". */
 enum class CardLook {
