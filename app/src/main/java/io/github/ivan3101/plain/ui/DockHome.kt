@@ -61,6 +61,14 @@ private val DockAreaHeight = DockHeight + 24.dp
 
 private val DockShape = RoundedCornerShape(30.dp)
 
+/** Where the selection starts when the dock home screen appears. */
+enum class DockFocus {
+    /** On the first favourite: when Plain opens. */
+    FirstFavourite,
+    /** On the All apps button: when coming back from the All apps screen. */
+    AllAppsButton,
+}
+
 /** Space between the dock's ends and its first/last icon. Also the width of the edge fades. */
 private val RowEdgeRoom = 28.dp
 
@@ -109,6 +117,8 @@ fun DockHome(
     onOpenAllApps: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Where the selection starts when this screen appears. */
+    startFocus: DockFocus = DockFocus.FirstFavourite,
 ) {
     // Loading takes a fraction of a second: show just the background rather than a flickering spinner.
     if (state.isLoading) return
@@ -130,10 +140,12 @@ fun DockHome(
     } ?: state.favourites
     val rowState = rememberLazyListState()
 
-    // Where the selection starts: the first favourite, or the All apps button if there are none.
-    val startFocus = remember { FocusRequester() }
+    // Where the selection starts: the first favourite, or the All apps button when coming back
+    // from All apps (or when there are no favourites).
+    val startFocusRequester = remember { FocusRequester() }
     var initialFocusDone by remember { mutableStateOf(false) }
     val hasFavourites = state.favourites.isNotEmpty()
+    val startOnAllApps = startFocus == DockFocus.AllAppsButton || !hasFavourites
 
     fun removeFavourite(app: AppInfo) {
         // Its icon vanishes, so pick where the selection goes BEFORE it disappears.
@@ -150,16 +162,7 @@ fun DockHome(
     Box(
         modifier = modifier
             .fillMaxSize()
-            // A soft glow, lighter towards the top left, painted behind everything.
-            .drawBehind {
-                drawRect(
-                    Brush.radialGradient(
-                        colors = listOf(GlowColor, Color.Transparent),
-                        center = Offset(size.width * 0.2f, size.height * 0.1f),
-                        radius = size.width * 0.75f,
-                    )
-                )
-            }
+            .plainBackground()
             // While moving, the remote drives the move (shared logic in FavouritesLogic.kt).
             .onPreviewKeyEvent { event ->
                 val session = moving ?: return@onPreviewKeyEvent false
@@ -219,7 +222,7 @@ fun DockHome(
                         ),
                     ) {
                         itemsIndexed(shownFavourites, key = { _, app -> app.packageName }) { index, app ->
-                            val isStartingIcon = index == 0
+                            val isStartingIcon = index == 0 && !startOnAllApps
                             DockAppTile(
                                 app = app,
                                 look = when {
@@ -233,7 +236,7 @@ fun DockHome(
                                 modifier = Modifier.animateItem(),
                                 cardModifier = Modifier
                                     .focusRequester(favouriteFocus.getOrPut(app.packageName) { FocusRequester() })
-                                    .then(if (isStartingIcon) Modifier.focusRequester(startFocus) else Modifier),
+                                    .then(if (isStartingIcon) Modifier.focusRequester(startFocusRequester) else Modifier),
                                 menu = {
                                     if (menuFor == app.packageName) {
                                         AppMenu(
@@ -247,7 +250,7 @@ fun DockHome(
                                 },
                             )
                             if (isStartingIcon) {
-                                SelectOnce(startFocus, initialFocusDone) { initialFocusDone = true }
+                                SelectOnce(startFocusRequester, initialFocusDone) { initialFocusDone = true }
                             }
                         }
                     }
@@ -270,13 +273,13 @@ fun DockHome(
                             icon = R.drawable.ic_all_apps,
                             label = stringResource(R.string.dock_all_apps),
                             onClick = onOpenAllApps,
-                            // With no favourites, the selection starts here instead.
-                            modifier = if (hasFavourites) Modifier else Modifier.focusRequester(startFocus),
+                            // Coming back from All apps (or with no favourites), the selection starts here.
+                            modifier = if (startOnAllApps) Modifier.focusRequester(startFocusRequester) else Modifier,
                         )
                         DockButton(R.drawable.ic_settings, stringResource(R.string.dock_settings), onOpenSettings)
                     }
-                    if (!hasFavourites) {
-                        SelectOnce(startFocus, initialFocusDone) { initialFocusDone = true }
+                    if (startOnAllApps) {
+                        SelectOnce(startFocusRequester, initialFocusDone) { initialFocusDone = true }
                     }
                 }
             }
@@ -306,7 +309,7 @@ fun DockHome(
         LaunchedEffect(pending, state.favourites) {
             if (state.favourites.any { it.packageName == pending.removed }) return@LaunchedEffect
             withFrameNanos { } // wait one frame, so the dock has redrawn without the icon
-            val handle = pending.next?.let { favouriteFocus[it] } ?: startFocus
+            val handle = pending.next?.let { favouriteFocus[it] } ?: startFocusRequester
             handle.requestFocus()
             pendingSelection = null
         }
@@ -315,6 +318,17 @@ fun DockHome(
 
 /** The background glow's colour: a touch lighter than the background. */
 private val GlowColor = Color(0xFF1A1D24)
+
+/** Plain's backdrop for every screen: a soft glow, lighter towards the top left, behind everything. */
+internal fun Modifier.plainBackground(): Modifier = drawBehind {
+    drawRect(
+        Brush.radialGradient(
+            colors = listOf(GlowColor, Color.Transparent),
+            center = Offset(size.width * 0.2f, size.height * 0.1f),
+            radius = size.width * 0.75f,
+        )
+    )
+}
 
 private val HintStyle = TextStyle(
     fontFamily = InterFamily,

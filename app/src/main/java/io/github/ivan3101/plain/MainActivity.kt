@@ -19,7 +19,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import io.github.ivan3101.plain.data.AppInfo
 import io.github.ivan3101.plain.data.TvInput
-import io.github.ivan3101.plain.ui.DockHome
+import io.github.ivan3101.plain.ui.PlainApp
 import io.github.ivan3101.plain.ui.HomeViewModel
 import io.github.ivan3101.plain.ui.theme.PlainTheme
 
@@ -41,14 +41,13 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // Watch the ViewModel's state; this screen redraws whenever it changes.
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
-                    DockHome(
+                    PlainApp(
                         state = state,
                         onAppClick = ::openApp,
                         onToggleFavourite = viewModel::toggleFavourite,
                         onSaveFavouriteOrder = viewModel::saveFavouriteOrder,
                         onAppInfo = ::openAppInfo,
-                        onOpenInputs = {},  // D3: the Inputs panel (openInput is kept for it)
-                        onOpenAllApps = {}, // D2: the All apps screen
+                        onOpenInputs = {}, // D3: the Inputs panel (openInput is kept for it)
                         onOpenSettings = ::openSettings,
                     )
                 }

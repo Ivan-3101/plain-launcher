@@ -17,6 +17,12 @@
     <string name="dock_inputs">Inputs</string>
     <string name="dock_all_apps">All apps</string>
     <string name="dock_settings">Settings</string>
+    <!-- All apps screen: "1 app" / "21 apps". Android picks the right form for the number. -->
+    <plurals name="all_apps_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+
     <!-- Shown under the clock while a dock icon is being moved -->
     <string name="dock_move_hint">◀ ▶ to move  ·  OK to finish  ·  Back to cancel</string>
 
