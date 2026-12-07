@@ -187,6 +187,11 @@ fun HomeScreen(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        // The time and date, full width, at the very top.
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            ClockHeader(modifier = Modifier.padding(bottom = 12.dp))
+        }
+
         if (startOnFavourites) {
             sectionTitle(favouritesTitle)
             // The whole row is one full-width item of the grid.
