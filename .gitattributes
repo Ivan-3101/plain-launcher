@@ -1,0 +1,6 @@
+# Let git normalise line endings for text files.
+* text=auto
+# Shell scripts must keep Linux (LF) line endings or they fail to run.
+gradlew text eol=lf
+# Windows batch files must keep Windows (CRLF) line endings.
+*.bat text eol=crlf
