@@ -1,34 +1,27 @@
 package io.github.ivan3101.plain.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
-import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
-import androidx.tv.material3.lightColorScheme
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+/** Plain is always dark: a bright home screen glares in a dark room. */
+private val PlainColors = darkColorScheme(
+    primary = Accent,
+    background = Background,
+    onBackground = TextPrimary,
+    surface = Card,
+    onSurface = TextPrimary,
+    surfaceVariant = CardRaised,
+    onSurfaceVariant = TextSecondary,
+    border = FocusRing,
+)
+
+/** Wrap any screen in this so it uses Plain's colours and text styles. */
 @Composable
-fun PlainTheme(
-    isInDarkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
-    val colorScheme = if (isInDarkTheme) {
-        darkColorScheme(
-            primary = Purple80,
-            secondary = PurpleGrey80,
-            tertiary = Pink80
-        )
-    } else {
-        lightColorScheme(
-            primary = Purple40,
-            secondary = PurpleGrey40,
-            tertiary = Pink40
-        )
-    }
+fun PlainTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = PlainColors,
         typography = Typography,
-        content = content
+        content = content,
     )
 }

@@ -22,9 +22,14 @@ android {
 
     buildTypes {
         release {
+            // Plain is a personal app, never published to the Play Store, so release
+            // builds reuse the automatic debug key instead of a private release key.
+            signingConfig = signingConfigs.getByName("debug")
+            // Shrink and optimise the whole app with R8 (release builds only).
+            // The template limited R8 to some packages (packageScope), which broke
+            // class access between optimised and unoptimised code and crashed on launch.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
