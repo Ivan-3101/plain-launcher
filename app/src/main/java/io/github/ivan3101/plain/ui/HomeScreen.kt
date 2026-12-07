@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusDirection
@@ -55,6 +56,12 @@ fun HomeScreen(
 
     // Which app's long-press menu is open; null when none is.
     var menuFor by remember { mutableStateOf<AppInfo?>(null) }
+
+    // One focus handle per favourite card, looked up by package name, so code can select any
+    // of them. A plain map, not state: adding a handle doesn't need the screen to redraw.
+    val favouriteFocus = remember { mutableMapOf<String, FocusRequester>() }
+    // Set when a favourite is removed: what was removed, and what to select once it's gone.
+    var pendingSelection by remember { mutableStateOf<PendingSelection?>(null) }
 
     // A handle for whichever card should be selected when Plain opens:
     // the first favourite, or the first app if there are no favourites.
@@ -105,6 +112,7 @@ fun HomeScreen(
                             onLongClick = { menuFor = app },
                             modifier = Modifier
                                 .width(FavouriteCardWidth)
+                                .focusRequester(favouriteFocus.getOrPut(app.packageName) { FocusRequester() })
                                 .startingCard(isStartingCard),
                         )
                         if (isStartingCard) {
@@ -132,10 +140,13 @@ fun HomeScreen(
 
     // ?.let: only when a menu should be open, show it for that app.
     menuFor?.let { app ->
+        val isFavourite = state.favourites.any { it.packageName == app.packageName }
         AppMenu(
             app = app,
-            isFavourite = state.favourites.any { it.packageName == app.packageName },
+            isFavourite = isFavourite,
             onToggleFavourite = {
+                // Work out where the selection should go BEFORE the card disappears.
+                if (isFavourite) pendingSelection = selectionAfterRemoving(app, state.favourites)
                 onToggleFavourite(app)
                 menuFor = null
             },
@@ -146,6 +157,35 @@ fun HomeScreen(
             onDismiss = { menuFor = null },
         )
     }
+
+    // After a removal: once the card is really gone, select the one that took its place.
+    pendingSelection?.let { pending ->
+        // Re-runs whenever the favourites change; saving takes a moment, so wait for it.
+        LaunchedEffect(pending, state.favourites) {
+            if (state.favourites.any { it.packageName == pending.removed }) return@LaunchedEffect
+            withFrameNanos { } // wait one frame, so the row has redrawn without the card
+            // No favourites left: the row is gone, so go to the first card in All apps.
+            val handle = pending.next?.let { favouriteFocus[it] } ?: firstCardFocus
+            handle.requestFocus()
+            pendingSelection = null
+        }
+    }
+}
+
+/** After removing favourite [removed], select favourite [next], or the first app if [next] is null. */
+private data class PendingSelection(val removed: String, val next: String?)
+
+/**
+ * Which card should be selected after [app] is removed from [favourites]: the one that slides
+ * into its place, or its left neighbour if it was last, or none if it was the only favourite.
+ */
+private fun selectionAfterRemoving(app: AppInfo, favourites: List<AppInfo>): PendingSelection {
+    val index = favourites.indexOfFirst { it.packageName == app.packageName }
+    val remaining = favourites.filter { it.packageName != app.packageName }
+    // e.g. removing index 2 of 5 -> select index 2 of the remaining 4 (the card that slid left);
+    // removing the last -> select the new last; removing the only one -> lastIndex is -1 -> null.
+    val next = remaining.getOrNull(minOf(index, remaining.lastIndex))?.packageName
+    return PendingSelection(removed = app.packageName, next = next)
 }
 
 /**
