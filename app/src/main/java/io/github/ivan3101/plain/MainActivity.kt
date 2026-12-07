@@ -5,26 +5,29 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import io.github.ivan3101.plain.data.AppInfo
-import io.github.ivan3101.plain.data.AppRepository
 import io.github.ivan3101.plain.ui.HomeScreen
+import io.github.ivan3101.plain.ui.HomeViewModel
 import io.github.ivan3101.plain.ui.theme.PlainTheme
 
 /** Plain's only screen. Android opens it when you press Home (once Plain is the default). */
 class MainActivity : ComponentActivity() {
 
-    private lateinit var repository: AppRepository
+    // by viewModels(): Android creates the ViewModel the first time, and hands back
+    // the same one if this Activity is recreated (e.g. after a configuration change).
+    private val viewModel: HomeViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        repository = AppRepository(this)
         setContent {
             PlainTheme {
                 Surface(
@@ -32,9 +35,9 @@ class MainActivity : ComponentActivity() {
                     shape = RectangleShape,
                     colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.background)
                 ) {
-                    // remember: load the list once, not every time the screen redraws.
-                    val apps = remember { repository.loadApps() }
-                    HomeScreen(apps = apps, onAppClick = ::openApp)
+                    // Watch the ViewModel's state; this screen redraws whenever it changes.
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
+                    HomeScreen(state = state, onAppClick = ::openApp)
                 }
             }
         }
@@ -42,7 +45,7 @@ class MainActivity : ComponentActivity() {
 
     /** Opens [app], or shows a short message if that isn't possible. */
     private fun openApp(app: AppInfo) {
-        val intent = repository.launchIntentFor(app.packageName)
+        val intent = viewModel.launchIntentFor(app)
         if (intent == null) {
             showCouldNotOpen(app)
             return
