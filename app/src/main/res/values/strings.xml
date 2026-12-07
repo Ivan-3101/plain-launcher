@@ -23,6 +23,9 @@
         <item quantity="other">%d apps</item>
     </plurals>
 
+    <!-- Read out by screen readers for the star badge on All apps cards -->
+    <string name="favourite_badge">In your dock</string>
+
     <!-- Inputs panel, if the TV reports no HDMI ports or tuner -->
     <string name="inputs_none">No inputs found</string>
 

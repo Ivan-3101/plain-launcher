@@ -89,6 +89,8 @@ fun AllAppsScreen(
                     onClick = { onAppClick(app) },
                     onLongClick = { menuFor = app.packageName },
                     look = if (menuFor == app.packageName) CardLook.Highlighted else CardLook.Normal,
+                    isFavourite = isFavourite(app), // the amber star badge
+
                     modifier = Modifier
                         .then(if (isFirstCard) Modifier.focusRequester(firstCard) else Modifier)
                         // Selecting a card in the top row scrolls fully up, so the header stays visible.
