@@ -84,8 +84,11 @@ enum class DockFocus {
     AllAppsButton,
 }
 
-/** Space between the dock's ends and its first/last icon. Also the width of the edge fades. */
-private val RowEdgeRoom = 28.dp
+/**
+ * Space between the dock's ends and its first/last icon. Also the width of the edge fades, and
+ * (in DockTiles) how far a selected icon's name may extend past the icon on each side.
+ */
+internal val RowEdgeRoom = 28.dp
 
 /**
  * Softly fades the dock's icon row at its left and/or right end, so icons scrolling out dissolve

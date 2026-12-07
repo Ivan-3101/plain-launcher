@@ -1,10 +1,13 @@
 package io.github.ivan3101.plain.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +19,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +34,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +49,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.ivan3101.plain.data.AppInfo
 import io.github.ivan3101.plain.ui.theme.InterFamily
+import kotlinx.coroutines.delay
 
 /** A dock icon's size. 84 dp = 168 px on this TV; icons are loaded at 192 px, so they stay sharp. */
 internal val DockTileSize = 84.dp
@@ -51,6 +59,14 @@ private val DockLift = 10.dp
 
 /** Space between an icon and its name label above it (room for the lift). */
 private val DockLabelGap = 20.dp
+
+/** The widest a dock icon's name may be: the icon plus the dock's edge room on each side. */
+private val LabelMaxWidth = DockTileSize + RowEdgeRoom * 2
+
+// A long name scrolls at this speed, pausing at each end, back and forth this many times.
+private val NameScrollSpeed = 30.dp // per second
+private const val NameScrollPauseMillis = 1_000L
+private const val NameScrollRepeats = 3
 
 /** The small dock buttons (Inputs, All apps, Settings). */
 internal val DockButtonSize = 64.dp
@@ -96,6 +112,25 @@ fun DockAppTile(
     val outlineColor = if (look == CardLook.Moving) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.border
     val outline = Border(border = BorderStroke(3.dp, outlineColor), shape = TileShape)
 
+    // A name too long for its space scrolls left and right so it can be read in full. The scroll
+    // position lives in nameScroll; this coroutine moves it, only while the icon is raised (a moving
+    // name redraws the screen every frame, so hidden names must stay still).
+    val nameScroll = rememberScrollState()
+    val scrollPxPerSecond = with(LocalDensity.current) { NameScrollSpeed.toPx() }
+    LaunchedEffect(raised) {
+        nameScroll.scrollTo(0)
+        if (!raised) return@LaunchedEffect
+        repeat(NameScrollRepeats) {
+            delay(NameScrollPauseMillis)
+            val distance = nameScroll.maxValue // how much wider the name is than its space
+            if (distance == 0) return@LaunchedEffect // it fits: nothing to scroll
+            val millis = (distance / scrollPxPerSecond * 1000).toInt()
+            nameScroll.animateScrollTo(distance, tween(millis, easing = LinearEasing)) // to the end
+            delay(NameScrollPauseMillis)
+            nameScroll.animateScrollTo(0, tween(millis, easing = LinearEasing)) // and back
+        }
+    }
+
     // Fixed width: the column is exactly one icon wide, whatever the name's length.
     Column(
         modifier = modifier.width(DockTileSize),
@@ -108,8 +143,14 @@ fun DockAppTile(
             maxLines = 1,
             softWrap = false,
             modifier = Modifier
-                // Let a long name draw wider than the icon (centred) without widening the column.
+                // Let the name draw wider than the icon (centred) without widening the column...
                 .wrapContentWidth(unbounded = true)
+                // ...but never wider than the icon plus the dock's edge room on each side, so even
+                // on the first icon it stays inside the dock instead of being cut off at its edge.
+                .widthIn(max = LabelMaxWidth)
+                // A scrollable space: the text inside may be wider; only the visible part shows.
+                // enabled = false: the remote can't scroll it, only the coroutine above does.
+                .horizontalScroll(nameScroll, enabled = false)
                 .alpha(labelAlpha),
         )
         Spacer(Modifier.height(DockLabelGap))
