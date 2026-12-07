@@ -69,7 +69,7 @@ fun AllAppsScreen(
     LazyVerticalGrid(
         columns = GridCells.Fixed(COLUMNS),
         state = gridState,
-        modifier = modifier.fillMaxSize().plainBackground(),
+        modifier = modifier.fillMaxSize(),
         // Keep content away from the screen edges: TVs can crop the outer few percent.
         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 27.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
