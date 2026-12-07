@@ -7,8 +7,13 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -80,13 +85,36 @@ class AppRepository(private val context: Context) {
         return AppInfo(
             packageName = activity.packageName,
             label = result.loadLabel(packageManager).toString(),
-            icon = result.loadIcon(packageManager)
-                .toBitmap(ICON_SIZE, ICON_SIZE)
-                .asImageBitmap(),
+            icon = iconBitmap(result.loadIcon(packageManager)),
             banner = banner
                 ?.toBitmap(BANNER_WIDTH, BANNER_HEIGHT)
                 ?.asImageBitmap(),
         )
+    }
+
+    /**
+     * The app's icon as a square image that fills edge to edge (the dock rounds the corners).
+     *
+     * Most modern icons are "adaptive": a background and a foreground layer, each drawn larger
+     * than what's shown (108 units, of which the middle 72 are visible). Android normally cuts
+     * them into its own mask shape. We paint both layers ourselves, enlarged 1.5x and centred,
+     * so the visible middle fills the whole image. Older single-picture icons are drawn as-is.
+     */
+    private fun iconBitmap(drawable: Drawable): ImageBitmap {
+        val size = ICON_SIZE
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        if (drawable is AdaptiveIconDrawable) {
+            val inset = size / 4 // (108 - 72) / 2 of each 72 visible units, scaled to our size
+            listOfNotNull(drawable.background, drawable.foreground).forEach { layer ->
+                layer.mutate().setBounds(-inset, -inset, size + inset, size + inset)
+                layer.draw(canvas)
+            }
+        } else {
+            drawable.mutate().setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+        }
+        return bitmap.asImageBitmap()
     }
 
     private fun queryActivities(intent: Intent): List<ResolveInfo> =
@@ -101,7 +129,7 @@ class AppRepository(private val context: Context) {
 
     /** Image sizes in pixels. Banners are 16:9, like the TV screen. */
     private companion object {
-        const val ICON_SIZE = 128
+        const val ICON_SIZE = 192 // sharp at the dock's 84 dp tile (168 px on this TV)
         const val BANNER_WIDTH = 320
         const val BANNER_HEIGHT = 180
     }

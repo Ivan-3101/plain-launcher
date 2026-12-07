@@ -87,7 +87,7 @@ fun AppMenu(
  * Decides where the menu goes. Android passes in the card's rectangle on screen
  * ([anchorBounds]), the screen size and the menu's size; we return the menu's top-left corner.
  */
-private class BelowOrAboveCard(private val gapPx: Int) : PopupPositionProvider {
+internal class BelowOrAboveCard(private val gapPx: Int) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -114,7 +114,7 @@ private class BelowOrAboveCard(private val gapPx: Int) : PopupPositionProvider {
  * item and "click" it. So until that press is over, OK is swallowed; other keys pass through.
  */
 @Composable
-private fun Modifier.ignoreHeldOkPress(): Modifier {
+internal fun Modifier.ignoreHeldOkPress(): Modifier {
     var waitingForRelease by remember { mutableStateOf(true) }
     return onPreviewKeyEvent { event ->
         val isOk = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter

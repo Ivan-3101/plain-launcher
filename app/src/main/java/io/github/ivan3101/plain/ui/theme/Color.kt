@@ -2,7 +2,7 @@ package io.github.ivan3101.plain.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Plain's palette (from the v1 design). Colors are written as 0xAARRGGBB:
+// Plain's palette. Colors are written as 0xAARRGGBB:
 // AA = opacity (FF = solid), then red, green and blue, each 00-FF.
 
 /** The screen behind everything: near-black, easy on the eyes in a dark room. */

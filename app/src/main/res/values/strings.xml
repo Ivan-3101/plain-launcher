@@ -3,16 +3,29 @@
     <!-- Shown briefly if an app can't be opened. %1$s is the app's name. -->
     <string name="app_open_failed">Couldn\'t open %1$s</string>
 
-    <!-- Long-press menu on an app card -->
+    <!-- Long-press menu on an app -->
     <string name="menu_add_favourite">Add to favourites</string>
     <string name="menu_remove_favourite">Remove from favourites</string>
     <string name="menu_app_info">App info</string>
     <string name="menu_move">Move</string>
 
-    <!-- Home screen section titles -->
-    <string name="section_favourites">Favourites</string>
-    <string name="section_inputs">Inputs</string>
-    <string name="section_all_apps">All apps</string>
-    <!-- Shown in the Favourites title while a favourite is being moved -->
-    <string name="move_hint">Favourites  ·  ◀ ▶ to move  ·  OK to finish</string>
+    <!-- Dock buttons (also the All apps screen's title and the Inputs panel's title) -->
+    <string name="dock_inputs">Inputs</string>
+    <string name="dock_all_apps">All apps</string>
+    <string name="dock_settings">Settings</string>
+
+    <!-- Shown under the clock while a dock icon is being moved -->
+    <string name="dock_move_hint">◀ ▶ to move  ·  OK to finish  ·  Back to cancel</string>
+
+    <!-- All apps screen: "1 app" / "21 apps". Android picks the right form for the number. -->
+    <plurals name="all_apps_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+
+    <!-- Read out by screen readers for the star badge on All apps cards -->
+    <string name="favourite_badge">In your dock</string>
+
+    <!-- Inputs panel, if the TV reports no HDMI ports or tuner -->
+    <string name="inputs_none">No inputs found</string>
 </resources>
