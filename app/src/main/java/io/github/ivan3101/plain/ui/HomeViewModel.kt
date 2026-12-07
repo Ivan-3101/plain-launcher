@@ -6,11 +6,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ivan3101.plain.data.AppInfo
 import io.github.ivan3101.plain.data.AppRepository
+import io.github.ivan3101.plain.data.FavouritesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -21,25 +23,48 @@ import kotlinx.coroutines.withContext
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AppRepository(application)
+    private val favouritesStore = FavouritesStore(application)
 
-    // The "_" version can be changed, but only from inside this class.
-    // Everyone else gets the read-only [uiState] below.
-    private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    /** Installed apps; null until the first load finishes. */
+    private val installedApps = MutableStateFlow<List<AppInfo>?>(null)
+
+    /**
+     * The screen's state, rebuilt whenever the installed apps OR the favourites change.
+     * combine: watch both sources and merge their latest values into one HomeUiState.
+     */
+    val uiState: StateFlow<HomeUiState> =
+        combine(installedApps, favouritesStore.favourites) { apps, favouriteNames ->
+            if (apps == null) {
+                HomeUiState(isLoading = true)
+            } else {
+                // A lookup table: package name -> app, so each favourite name finds its app quickly.
+                val appsByPackage = apps.associateBy { it.packageName }
+                HomeUiState(
+                    isLoading = false,
+                    // mapNotNull: look each name up, dropping any that aren't installed.
+                    favourites = favouriteNames.mapNotNull { appsByPackage[it] },
+                    allApps = apps,
+                )
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            // Keep this running while the screen watches it (plus 5 s, to ride out short gaps).
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = HomeUiState(),
+        )
 
     init {
         loadApps()
     }
 
-    /** Loads the app list in the background, then publishes it to the screen. */
+    /** Loads the app list in the background, then publishes it. */
     fun loadApps() {
         // launch: start a coroutine, a piece of work that can pause and resume.
         // viewModelScope cancels it automatically if this ViewModel is thrown away.
         viewModelScope.launch {
             // withContext(Dispatchers.IO): run this block on a background thread,
             // then come back here (the main thread) with the result.
-            val apps = withContext(Dispatchers.IO) { repository.loadApps() }
-            _uiState.update { it.copy(isLoading = false, allApps = apps) }
+            installedApps.value = withContext(Dispatchers.IO) { repository.loadApps() }
         }
     }
 

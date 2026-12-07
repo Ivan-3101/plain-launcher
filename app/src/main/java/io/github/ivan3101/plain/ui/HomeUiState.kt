@@ -6,6 +6,8 @@ import io.github.ivan3101.plain.data.AppInfo
 data class HomeUiState(
     /** True until the app list has loaded for the first time. */
     val isLoading: Boolean = true,
+    /** The favourite apps, in the order chosen. Only apps that are actually installed. */
+    val favourites: List<AppInfo> = emptyList(),
     /** Every openable app, sorted by name. */
     val allApps: List<AppInfo> = emptyList(),
 )
