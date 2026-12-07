@@ -19,7 +19,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -53,10 +52,8 @@ fun AppMenu(
     onDismiss: () -> Unit,
     /** If given, the menu offers "Move" (only favourites in the row can be moved). */
     onMove: (() -> Unit)? = null,
-    /** Space between the card and the menu. */
-    gap: Dp = GapFromCard,
 ) {
-    val gapPx = with(LocalDensity.current) { gap.roundToPx() }
+    val gapPx = with(LocalDensity.current) { GapFromCard.roundToPx() }
     Popup(
         popupPositionProvider = remember(gapPx) { BelowOrAboveCard(gapPx) },
         onDismissRequest = onDismiss,

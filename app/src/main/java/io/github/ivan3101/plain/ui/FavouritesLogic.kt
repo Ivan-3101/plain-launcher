@@ -11,9 +11,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import io.github.ivan3101.plain.data.AppInfo
 
-// Logic for the favourites row that every home layout shares: moving a favourite, and where
-// the selection goes after one is removed. Moved here from HomeScreen.kt unchanged, so the Dock
-// and the old rows layout use one copy of it.
+// Logic for the dock's row of favourites, kept apart from the screen that draws it: moving a
+// favourite, and where the selection goes after one is removed.
 
 /**
  * A favourite being moved. [order] is the temporary order shown while moving (nothing is

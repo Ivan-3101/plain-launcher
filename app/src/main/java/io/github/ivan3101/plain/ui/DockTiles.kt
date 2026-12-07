@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
@@ -47,7 +48,7 @@ internal val DockTileSize = 84.dp
 private val DockLift = 10.dp
 
 /** Space between an icon and its name label above it (room for the lift). */
-internal val DockLabelGap = 20.dp
+private val DockLabelGap = 20.dp
 
 /** The small dock buttons (Inputs, All apps, Settings). */
 internal val DockButtonSize = 64.dp
@@ -100,7 +101,9 @@ fun DockAppTile(
         )
         Spacer(Modifier.height(DockLabelGap))
         // offset moves the icon's position (not just its picture), so an attached menu moves too.
-        Box(modifier = Modifier.offset(y = -lift)) {
+        // The lambda form reads the animated lift while positioning, not while composing, so each
+        // animation frame just re-positions the icon instead of rebuilding it.
+        Box(modifier = Modifier.offset { IntOffset(x = 0, y = -lift.roundToPx()) }) {
             Card(
                 onClick = onClick,
                 onLongClick = onLongClick,

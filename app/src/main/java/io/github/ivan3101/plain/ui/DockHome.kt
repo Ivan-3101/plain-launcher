@@ -226,6 +226,11 @@ fun DockHome(
                     ) {
                         itemsIndexed(shownFavourites, key = { _, app -> app.packageName }) { index, app ->
                             val isStartingIcon = index == 0 && !startOnAllApps
+                            // This icon's focus handle: made once (remember) and kept in the shared map,
+                            // so code elsewhere (e.g. after a removal) can select it by package name.
+                            val focusHandle = remember(app.packageName) {
+                                favouriteFocus.getOrPut(app.packageName) { FocusRequester() }
+                            }
                             DockAppTile(
                                 app = app,
                                 look = when {
@@ -238,7 +243,7 @@ fun DockHome(
                                 // Slide smoothly when the order changes. Must go on the item's outermost layout.
                                 modifier = Modifier.animateItem(),
                                 cardModifier = Modifier
-                                    .focusRequester(favouriteFocus.getOrPut(app.packageName) { FocusRequester() })
+                                    .focusRequester(focusHandle)
                                     .then(if (isStartingIcon) Modifier.focusRequester(startFocusRequester) else Modifier),
                                 menu = {
                                     if (menuFor == app.packageName) {
