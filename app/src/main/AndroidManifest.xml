@@ -16,6 +16,16 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!--
+        Lets Plain switch its own Home-button service back on if it was stopped (HomeButtonRepair).
+        Apps can't ask for this one: it's granted once from a computer with
+        "adb shell pm grant io.github.ivan3101.plain android.permission.WRITE_SECURE_SETTINGS".
+        Without it, Plain works the same, just without the self-repair.
+    -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!--
         Package visibility (Android 11+): apps can't see other installed apps
         unless they declare what they're looking for. A launcher needs exactly
         the apps that can be opened from an app list, so it asks for those.
@@ -62,6 +72,24 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!--
+            Makes the Home button open Plain (Google TV otherwise always opens its own launcher).
+            Switched on in Settings > Accessibility. The permission means only Android itself can
+            connect to it; the xml file limits what it's told (see HomeButtonService).
+        -->
+        <service
+            android:name=".HomeButtonService"
+            android:exported="true"
+            android:label="@string/home_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_button_service" />
+        </service>
     </application>
 
 </manifest>

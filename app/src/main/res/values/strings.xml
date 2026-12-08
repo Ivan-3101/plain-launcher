@@ -29,4 +29,8 @@
 
     <!-- Inputs panel, if the TV reports no HDMI ports or tuner -->
     <string name="inputs_none">No inputs found</string>
+
+    <!-- The Home-button service, as shown in the TV's Settings > Accessibility -->
+    <string name="home_service_label">Plain: Home button</string>
+    <string name="home_service_description">Opens Plain when you press Home. It only notices when Google TV\'s home screen appears, and can\'t read anything on screen.</string>
 </resources>

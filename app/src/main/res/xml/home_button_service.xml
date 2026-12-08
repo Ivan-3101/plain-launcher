@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Settings for HomeButtonService, read by Android:
+    - accessibilityEventTypes: only "a window came to the front" events.
+    - packageNames: only from Google TV's launcher, nothing from other apps.
+    - canRetrieveWindowContent="false": it can't read what's on screen.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/home_service_description"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:packageNames="com.google.android.apps.tv.launcherx"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="0"
+    android:canRetrieveWindowContent="false" />
