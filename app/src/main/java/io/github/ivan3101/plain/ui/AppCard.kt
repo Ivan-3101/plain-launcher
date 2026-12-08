@@ -38,6 +38,12 @@ internal val CardShape = RoundedCornerShape(10.dp)
 /** How much a selected card grows: 1.1 = 10% bigger. */
 internal const val SelectedScale = 1.1f
 
+/**
+ * A selected card's size while OK is held down: a slight dip from [SelectedScale], so you feel
+ * the press. (Unset, a card's pressed size is its resting size, so it dropped all the way to 1.0.)
+ */
+internal const val PressedScale = 1.04f
+
 /** How a card looks, beyond the usual "grows with a white outline when selected". */
 enum class CardLook {
     /** Plain card; selected look only when the remote's selection is on it. */
@@ -71,10 +77,12 @@ fun AppCard(
         modifier = modifier.aspectRatio(16f / 9f),
         shape = CardDefaults.shape(shape = CardShape),
         colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        // scale/border = how it looks normally; focusedScale/focusedBorder = when selected.
+        // scale/border = how it looks normally; focusedScale/focusedBorder = when selected;
+        // pressedScale = while OK is held.
         scale = CardDefaults.scale(
             scale = if (alwaysSelectedLook) SelectedScale else 1f,
             focusedScale = SelectedScale,
+            pressedScale = PressedScale,
         ),
         border = CardDefaults.border(
             border = if (alwaysSelectedLook) outline else Border.None,

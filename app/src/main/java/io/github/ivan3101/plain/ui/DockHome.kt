@@ -60,7 +60,11 @@ import io.github.ivan3101.plain.ui.theme.PlainTheme
 /** The frosted dock's height; icons sit in its vertical middle. */
 private val DockHeight = 120.dp
 
-/** Total height of the dock area: the dock plus room above it for the selected icon's name. */
+/**
+ * Total height of the dock area: the dock plus room above it for the selected icon's lift and
+ * grow (it can rise slightly past the dock's top edge). The name now sits inside the dock, below
+ * the icon; this room is kept so the clock and the menus above the dock stay where they were.
+ */
 private val DockAreaHeight = DockHeight + 24.dp
 
 /** The dock's corner rounding. */
@@ -282,9 +286,11 @@ fun DockHome(
                     modifier = Modifier.fillMaxSize().padding(end = 20.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    // The favourites. Taller than the dock: the name of the selected icon sits above it.
+                    // The favourites. Taller than the dock: the selected icon can rise past its top edge.
                     LazyRow(
                         state = rowState,
+                        // Icons sit on the bottom padding below, which centres them in the dock.
+                        verticalAlignment = Alignment.Bottom,
                         modifier = Modifier
                             .weight(1f)
                             .fadeEdges(
@@ -295,7 +301,8 @@ fun DockHome(
                             ),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         // Sides: the dock's margin lives inside the row, so a selected icon's name can
-                        // spill past the end icons without being clipped. Bottom: centres the icons.
+                        // spill past the end icons without being clipped. Bottom: centres the icons,
+                        // and is where the selected icon's name is drawn.
                         contentPadding = PaddingValues(
                             start = RowEdgeRoom,
                             end = RowEdgeRoom,

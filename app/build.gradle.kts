@@ -15,10 +15,10 @@ android {
         applicationId = "io.github.ivan3101.plain"
         minSdk = 26
         targetSdk = 37
-        // versionName: what people see; matches the git tag (v0.2.1). versionCode: must go up
+        // versionName: what people see; matches the git tag (v0.3.0). versionCode: must go up
         // by at least 1 with every release, so Android knows which build is newer.
-        versionCode = 4
-        versionName = "0.2.1"
+        versionCode = 5
+        versionName = "0.3.0"
 
     }
 
@@ -56,6 +56,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.tv.material)
+    // Palette: finds the main colours in a picture (used to tint the tile behind small app logos).
+    implementation(libs.androidx.palette)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

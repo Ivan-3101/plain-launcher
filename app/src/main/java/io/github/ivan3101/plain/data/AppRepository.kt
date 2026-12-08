@@ -7,14 +7,19 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.alpha
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
+import androidx.palette.graphics.Palette
+import kotlin.math.abs
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -82,14 +87,69 @@ class AppRepository(private val context: Context) {
         val banner = activity.loadBanner(packageManager)
             ?: activity.applicationInfo.loadBanner(packageManager)
 
+        val icon = iconBitmap(result.loadIcon(packageManager))
         return AppInfo(
             packageName = activity.packageName,
             label = result.loadLabel(packageManager).toString(),
-            icon = iconBitmap(result.loadIcon(packageManager)),
+            icon = icon.asImageBitmap(),
             banner = banner
                 ?.toBitmap(BANNER_WIDTH, BANNER_HEIGHT)
                 ?.asImageBitmap(),
+            // Worked out once here (on a background thread), never while drawing.
+            tileColor = if (hasSeeThroughEdges(icon)) tileTint(icon) else null,
         )
+    }
+
+    /**
+     * Whether the icon is a small logo with see-through space around it, rather than a picture
+     * that fills its square. Checks 8 points just inside the edges (corners and middles of the
+     * sides): if at least half are see-through, it's a logo. A round icon counts (its corners are).
+     */
+    private fun hasSeeThroughEdges(icon: Bitmap): Boolean {
+        val near = EDGE_INSET
+        val far = icon.width - 1 - EDGE_INSET
+        val mid = icon.width / 2
+        val points = listOf(
+            near to near, mid to near, far to near,
+            near to mid, far to mid,
+            near to far, mid to far, far to far,
+        )
+        // alpha: how opaque a pixel is, 0 (see-through) to 255 (solid).
+        val seeThrough = points.count { (x, y) -> icon.getPixel(x, y).alpha < 128 }
+        return seeThrough >= points.size / 2
+    }
+
+    /**
+     * A dark, calm version of the logo's main colour, for the tile behind it: same hue, less
+     * saturation, low lightness. Null (keep the plain grey tile) if the logo has no real colour
+     * (e.g. white or grey only), or several very different ones (e.g. Play Store's four colours),
+     * where picking one would look random and muddy.
+     */
+    private fun tileTint(icon: Bitmap): Color? {
+        // Palette looks at the picture's pixels and groups them into a few main colours ("swatches").
+        // It skips near-black and near-white by default, so a white logo gives no swatch.
+        val palette = Palette.from(icon).generate()
+        if (isMultiColour(palette)) return null
+        val swatch = palette.vibrantSwatch ?: palette.dominantSwatch ?: return null
+        // HSL = hue (which colour), saturation (how strong), lightness (how bright).
+        val hsl = swatch.hsl.copyOf()
+        hsl[1] = hsl[1].coerceAtMost(TINT_MAX_SATURATION)
+        hsl[2] = TINT_LIGHTNESS
+        return Color(ColorUtils.HSLToColor(hsl))
+    }
+
+    /**
+     * Whether the logo has two or more strong colours far apart on the colour wheel. "Strong" =
+     * clearly coloured (not greyish, not nearly black or white) and covering a fair share of the
+     * logo's coloured pixels, so a few stray pixels don't count.
+     */
+    private fun isMultiColour(palette: Palette): Boolean {
+        // hsl[0] = hue in degrees (0-360), hsl[1] = saturation (0-1), hsl[2] = lightness (0-1).
+        val colourful = palette.swatches.filter { it.hsl[1] >= 0.35f && it.hsl[2] in 0.15f..0.85f }
+        val total = colourful.sumOf { it.population } // population = how many pixels have that colour
+        val hues = colourful.filter { it.population >= total * 0.15f }.map { it.hsl[0] }
+        // The hue wheel wraps around (350° is next to 10°), so the distance is the shorter way round.
+        return hues.any { a -> hues.any { b -> minOf(abs(a - b), 360f - abs(a - b)) > MULTI_COLOUR_HUE_GAP } }
     }
 
     /**
@@ -100,7 +160,7 @@ class AppRepository(private val context: Context) {
      * them into its own mask shape. We paint both layers ourselves, enlarged 1.5x and centred,
      * so the visible middle fills the whole image. Older single-picture icons are drawn as-is.
      */
-    private fun iconBitmap(drawable: Drawable): ImageBitmap {
+    private fun iconBitmap(drawable: Drawable): Bitmap {
         val size = ICON_SIZE
         val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
@@ -114,7 +174,7 @@ class AppRepository(private val context: Context) {
             drawable.mutate().setBounds(0, 0, size, size)
             drawable.draw(canvas)
         }
-        return bitmap.asImageBitmap()
+        return bitmap
     }
 
     private fun queryActivities(intent: Intent): List<ResolveInfo> =
@@ -132,5 +192,15 @@ class AppRepository(private val context: Context) {
         const val ICON_SIZE = 192 // sharp at the dock's 84 dp tile (168 px on this TV)
         const val BANNER_WIDTH = 320
         const val BANNER_HEIGHT = 180
+
+        /** How far in from the icon's edge (in pixels) the see-through check looks. */
+        const val EDGE_INSET = 4
+
+        /** The tile tint: saturation at most this (0-1), lightness exactly this (0 = black, 1 = white). */
+        const val TINT_MAX_SATURATION = 0.55f
+        const val TINT_LIGHTNESS = 0.16f
+
+        /** Two strong colours further apart than this (degrees on the colour wheel) = a multi-colour logo. */
+        const val MULTI_COLOUR_HUE_GAP = 60f
     }
 }

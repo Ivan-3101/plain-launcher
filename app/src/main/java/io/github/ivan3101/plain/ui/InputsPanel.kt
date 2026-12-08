@@ -67,16 +67,19 @@ fun InputsPanel(
     val density = LocalDensity.current
     val gapPx = with(density) { GapFromButton.roundToPx() }
     val edgeMarginPx = with(density) { PopupEdgeMargin.roundToPx() }
+    // Shared with AppMenu: centred on the button, but kept clear of the screen's edges.
+    val positioner = remember(gapPx, edgeMarginPx) { BelowOrAboveCard(gapPx, edgeMarginPx) }
     Popup(
-        // Shared with AppMenu: centred on the button, but kept clear of the screen's edges.
-        popupPositionProvider = remember(gapPx, edgeMarginPx) { BelowOrAboveCard(gapPx, edgeMarginPx) },
+        popupPositionProvider = positioner,
         onDismissRequest = onDismiss,
         // focusable: the strip takes the remote's selection, and Back closes it.
         properties = PopupProperties(focusable = true),
     ) {
         PopupPanel(
             shape = StripShape,
-            modifier = Modifier.ignoreHeldOkPress(), // shared with AppMenu: a held OK can't pick the first tile
+            modifier = Modifier
+                .growIn { positioner.growOrigin } // grows out of the Inputs button as it opens
+                .ignoreHeldOkPress(), // shared with AppMenu: a held OK can't pick the first tile
         ) {
             Row(
                 modifier = Modifier.padding(StripPadding),
@@ -114,7 +117,7 @@ private fun InputTile(input: TvInput, onClick: () -> Unit) {
             focusedContainerColor = Color.White.copy(alpha = 0.18f),
             focusedContentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        scale = CardDefaults.scale(focusedScale = SelectedScale),
+        scale = CardDefaults.scale(focusedScale = SelectedScale, pressedScale = PressedScale),
         border = CardDefaults.border(border = Border.None, focusedBorder = outline),
     ) {
         Column(
