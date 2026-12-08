@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -29,10 +31,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -54,14 +60,51 @@ import kotlinx.coroutines.delay
 /** A dock icon's size. 84 dp = 168 px on this TV; icons are loaded at 192 px, so they stay sharp. */
 internal val DockTileSize = 84.dp
 
-/** How far a selected icon rises. */
-private val DockLift = 10.dp
+/** How far a selected icon rises. Its name appears in the space this opens up below it. */
+private val DockLift = 14.dp
 
-/** Space between an icon and its name label above it (room for the lift). */
-private val DockLabelGap = 20.dp
+/**
+ * How far below the icon's resting bottom edge the name's bottom edge sits. The icon rests 18 dp
+ * above the dock's bottom edge, so this puts the name 4 dp above it, under the lifted icon.
+ */
+private val NameDrop = 14.dp
 
-/** The widest a dock icon's name may be: the icon plus the dock's edge room on each side. */
-private val LabelMaxWidth = DockTileSize + RowEdgeRoom * 2
+/**
+ * How far a name may reach past its icon on each side. Less than the dock's edge room (28 dp), so
+ * on the first and last icons the name stays inside the straight part of the dock, clear of its
+ * rounded corners (the name sits along the dock's bottom edge), and clear of the next icon (20 dp away).
+ */
+private val NameSideRoom = 16.dp
+
+/** The widest a dock icon's name may be (116 dp). Longer names scroll left and right. */
+private val LabelMaxWidth = DockTileSize + NameSideRoom * 2
+
+/** How wide the soft fade is at a scrolling name's cut-off ends. */
+private val NameFadeWidth = 8.dp
+
+/**
+ * Softens the ends of a name that's too long for its space: where text is hidden past an end, that
+ * end fades out instead of slicing through a letter. At the start of the glide only the right end
+ * fades (the left shows the real first letter); at the end of the glide only the left; between, both.
+ * Names that fit are left alone. Needs an Offscreen layer right before it (see the name's graphicsLayer).
+ */
+private fun Modifier.softEnds(scroll: ScrollState): Modifier = drawWithContent {
+    drawContent()
+    if (scroll.maxValue == 0) return@drawWithContent // the name fits: nothing is cut off
+    val fade = (NameFadeWidth.toPx() / size.width).coerceAtMost(0.5f) // as a share of the width
+    val hiddenLeft = scroll.value > 0
+    val hiddenRight = scroll.value < scroll.maxValue
+    // DstIn keeps the name only where this gradient is solid: black = keep, transparent = fade out.
+    drawRect(
+        brush = Brush.horizontalGradient(
+            0f to if (hiddenLeft) Color.Transparent else Color.Black,
+            fade to Color.Black,
+            1f - fade to Color.Black,
+            1f to if (hiddenRight) Color.Transparent else Color.Black,
+        ),
+        blendMode = BlendMode.DstIn,
+    )
+}
 
 // A long name scrolls at this speed, pausing at each end, back and forth this many times.
 private val NameScrollSpeed = 30.dp // per second
@@ -86,10 +129,11 @@ private fun Modifier.leftRightOnly(): Modifier = focusProperties {
 }
 
 /**
- * One favourite in the dock: its name on top (shown while selected or moving) and its icon below.
+ * One favourite in the dock: its icon, with its name underneath while it's raised.
  * Raised = selected, menu open, or being moved: the icon lifts, grows, and gets an outline
- * (in the accent colour while moving). [menu] is drawn next to the icon, so a long-press menu attaches to it.
- * [modifier] goes on the outer column (list animations); [cardModifier] on the icon (focus handles).
+ * (in the accent colour while moving), and its name appears in the space below it.
+ * [menu] is drawn next to the icon, so a long-press menu attaches to it.
+ * [modifier] goes on the outer box (list animations); [cardModifier] on the icon (focus handles).
  */
 @Composable
 fun DockAppTile(
@@ -105,12 +149,17 @@ fun DockAppTile(
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val raised = focused || look != CardLook.Normal
-    // The name shows while the icon is selected or being moved, but not while its menu is open:
-    // the menu opens right where the name is and would cover it. (Checked by the look, not by
-    // focus: the menu is a separate popup window, so inside this window the icon stays "focused".)
-    val showName = look == CardLook.Moving || (focused && look == CardLook.Normal)
-    // Animate the lift and the label, so they glide instead of jumping.
-    val lift by animateDpAsState(if (raised) DockLift else 0.dp, label = "lift")
+    // The name shows whenever the icon is raised, menu open included: it sits below the icon,
+    // and the menu opens above it, so the name tells you which app the menu is for.
+    val showName = raised
+    // Animate the lift and the label, so they glide instead of jumping. The lift is a spring that
+    // overshoots a little (dampingRatio below 1 = bouncy; 1 = no bounce), so it feels alive.
+    // stiffness: how fast it moves; 600 settles in about a third of a second.
+    val lift by animateDpAsState(
+        targetValue = if (raised) DockLift else 0.dp,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 600f),
+        label = "lift",
+    )
     val labelAlpha by animateFloatAsState(if (showName) 1f else 0f, label = "labelAlpha")
 
     val outlineColor = if (look == CardLook.Moving) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.border
@@ -135,29 +184,12 @@ fun DockAppTile(
         }
     }
 
-    // Fixed width: the column is exactly one icon wide, whatever the name's length.
-    Column(
+    // Exactly one icon wide and tall, whatever the name's length. The name is drawn below the icon,
+    // in the dock's bottom margin, without taking up space, so showing it never moves the icons.
+    Box(
         modifier = modifier.width(DockTileSize),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Text(
-            text = app.label,
-            style = DockLabelStyle,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                // Let the name draw wider than the icon (centred) without widening the column...
-                .wrapContentWidth(unbounded = true)
-                // ...but never wider than the icon plus the dock's edge room on each side, so even
-                // on the first icon it stays inside the dock instead of being cut off at its edge.
-                .widthIn(max = LabelMaxWidth)
-                // A scrollable space: the text inside may be wider; only the visible part shows.
-                // enabled = false: the remote can't scroll it, only the coroutine above does.
-                .horizontalScroll(nameScroll, enabled = false)
-                .alpha(labelAlpha),
-        )
-        Spacer(Modifier.height(DockLabelGap))
         // offset moves the icon's position (not just its picture), so an attached menu moves too.
         // The lambda form reads the animated lift while positioning, not while composing, so each
         // animation frame just re-positions the icon instead of rebuilding it.
@@ -168,10 +200,13 @@ fun DockAppTile(
                 interactionSource = interactions,
                 modifier = cardModifier.leftRightOnly().size(DockTileSize),
                 shape = CardDefaults.shape(shape = TileShape),
-                colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                // The tile behind the icon: a dark tint of a small logo's own colour, or plain grey.
+                // (Icons that fill their square cover it completely, so it only shows behind logos.)
+                colors = CardDefaults.colors(containerColor = app.tileColor ?: MaterialTheme.colorScheme.surfaceVariant),
                 scale = CardDefaults.scale(
                     scale = if (look != CardLook.Normal) SelectedScale else 1f,
                     focusedScale = SelectedScale,
+                    pressedScale = PressedScale, // a slight dip while OK is held
                 ),
                 border = CardDefaults.border(
                     border = if (look != CardLook.Normal) outline else Border.None,
@@ -187,6 +222,32 @@ fun DockAppTile(
             }
             menu()
         }
+        Text(
+            text = app.label,
+            style = DockLabelStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                // Bottom-aligned with the resting icon, then moved down into the dock's margin.
+                .offset(y = NameDrop)
+                // Let the name draw wider than the icon (centred) without widening the box...
+                .wrapContentWidth(unbounded = true)
+                // ...but never wider than LabelMaxWidth, so even on the first and last icons it
+                // stays clear of the dock's rounded corners. Longer names scroll (see above).
+                .widthIn(max = LabelMaxWidth)
+                .graphicsLayer {
+                    alpha = labelAlpha // the name fades in and out with the lift
+                    // A long name gets its own small drawing buffer, so the fade below can cut its
+                    // ends out of the name alone (not out of the dock behind it). Short names don't need it.
+                    compositingStrategy =
+                        if (nameScroll.maxValue > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                }
+                .softEnds(nameScroll)
+                // A scrollable space: the text inside may be wider; only the visible part shows.
+                // enabled = false: the remote can't scroll it, only the coroutine above does.
+                .horizontalScroll(nameScroll, enabled = false),
+        )
     }
 }
 
@@ -215,6 +276,7 @@ fun DockButton(
         scale = CardDefaults.scale(
             scale = if (highlighted) SelectedScale else 1f,
             focusedScale = SelectedScale,
+            pressedScale = PressedScale, // a slight dip while OK is held
         ),
         border = CardDefaults.border(
             border = if (highlighted) outline else Border.None,
@@ -241,8 +303,8 @@ fun DockButton(
 private val DockLabelStyle = TextStyle(
     fontFamily = InterFamily,
     fontWeight = FontWeight.SemiBold,
-    fontSize = 18.sp,
-    lineHeight = 22.sp,
+    fontSize = 14.sp,
+    lineHeight = 18.sp,
 )
 
 private val DockButtonLabelStyle = TextStyle(

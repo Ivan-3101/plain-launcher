@@ -1,6 +1,10 @@
 package io.github.ivan3101.plain.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,8 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -70,6 +78,9 @@ private val PillShape = RoundedCornerShape(percent = 50)
 /** The selected button grows a little less than dock items do, so a wide pill doesn't bump its neighbours. */
 private const val MenuSelectedScale = 1.05f
 
+/** How long the pill takes to widen (or shrink back to a circle). */
+private const val PillMillis = 150
+
 /**
  * The menu shown when OK is held on an app card: a capsule of round icon buttons. Place it next
  * to the card (in the same parent): it drops down just below the card, or opens above it near the
@@ -88,13 +99,19 @@ fun AppMenu(
     val density = LocalDensity.current
     val gapPx = with(density) { GapFromCard.roundToPx() }
     val edgeMarginPx = with(density) { PopupEdgeMargin.roundToPx() }
+    val positioner = remember(gapPx, edgeMarginPx) { BelowOrAboveCard(gapPx, edgeMarginPx) }
     Popup(
-        popupPositionProvider = remember(gapPx, edgeMarginPx) { BelowOrAboveCard(gapPx, edgeMarginPx) },
+        popupPositionProvider = positioner,
         onDismissRequest = onDismiss,
         // focusable: the menu takes the remote's selection, and Back closes it.
         properties = PopupProperties(focusable = true),
     ) {
-        PopupPanel(shape = PillShape, modifier = Modifier.ignoreHeldOkPress()) {
+        PopupPanel(
+            shape = PillShape,
+            modifier = Modifier
+                .growIn { positioner.growOrigin } // grows out of the app's card as it opens
+                .ignoreHeldOkPress(),
+        ) {
             Row(
                 modifier = Modifier.padding(MenuPadding),
                 horizontalArrangement = Arrangement.spacedBy(MenuPadding),
@@ -122,6 +139,14 @@ internal val PopupEdgeMargin = 48.dp
  * [edgeMarginPx] is the space to keep from the screen's left and right edges.
  */
 internal class BelowOrAboveCard(private val gapPx: Int, private val edgeMarginPx: Int) : PopupPositionProvider {
+    /**
+     * The point the popup grows out of, as fractions of its own size (0,0 = top-left, 1,1 =
+     * bottom-right): the card's centre column, on the edge that faces the card. Kept up to date
+     * each time the popup is placed; [growIn] reads it while drawing.
+     */
+    var growOrigin by mutableStateOf(TransformOrigin(0.5f, 0f))
+        private set
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -135,12 +160,45 @@ internal class BelowOrAboveCard(private val gapPx: Int, private val edgeMarginPx
         val x = (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(minX, maxX)
         // Below the card if it fits; otherwise above it.
         val below = anchorBounds.bottom + gapPx
-        val y = if (below + popupContentSize.height <= windowSize.height) {
-            below
-        } else {
-            (anchorBounds.top - gapPx - popupContentSize.height).coerceAtLeast(0)
-        }
+        val opensBelow = below + popupContentSize.height <= windowSize.height
+        val y = if (opensBelow) below else (anchorBounds.top - gapPx - popupContentSize.height).coerceAtLeast(0)
+
+        val width = popupContentSize.width.coerceAtLeast(1)
+        growOrigin = TransformOrigin(
+            pivotFractionX = ((anchorBounds.center.x - x).toFloat() / width).coerceIn(0f, 1f),
+            pivotFractionY = if (opensBelow) 0f else 1f, // the edge nearest the card
+        )
         return IntOffset(x, y)
+    }
+}
+
+/** How long a popup takes to grow in, and the size it starts at (0.9 = 90%). */
+private const val GrowInMillis = 150
+private const val GrowInStartScale = 0.9f
+
+/**
+ * Makes a popup grow out of its card or button when it opens: from [GrowInStartScale] and
+ * see-through to full size and solid, around [origin]. It changes only how the popup is drawn
+ * (graphicsLayer), not its layout, so the popup window keeps its size and nothing re-measures.
+ */
+@Composable
+internal fun Modifier.growIn(origin: () -> TransformOrigin): Modifier {
+    // 0 = just opened, 1 = fully grown. Animatable: a value we can animate from a coroutine.
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        // FastOutSlowIn: starts quickly and eases into place.
+        progress.animateTo(1f, tween(GrowInMillis, easing = FastOutSlowInEasing))
+    }
+    return graphicsLayer {
+        val p = progress.value
+        val scale = GrowInStartScale + (1f - GrowInStartScale) * p
+        scaleX = scale
+        scaleY = scale
+        alpha = p
+        transformOrigin = origin()
+        // ModulateAlpha: fade each drawing step directly, instead of first drawing the popup into a
+        // separate see-through buffer (that extra buffer is what made fades slow on this TV).
+        compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 }
 
@@ -222,6 +280,9 @@ private fun MenuButton(@DrawableRes icon: Int, label: String, onClick: () -> Uni
     ) {
         Row(
             modifier = Modifier
+                // When the width changes (selected: room for the name; not: a circle), glide to the
+                // new width instead of jumping. It also clips the name, so the widening pill reveals it.
+                .animateContentSize(tween(PillMillis, easing = FastOutSlowInEasing))
                 .fillMaxHeight()
                 // Selected: room for the name, padded at both ends. Otherwise: a square, icon centred.
                 .then(if (selected) Modifier.padding(start = 14.dp, end = 16.dp) else Modifier.width(MenuButtonSize)),
