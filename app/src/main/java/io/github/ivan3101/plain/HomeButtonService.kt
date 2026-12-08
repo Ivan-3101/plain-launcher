@@ -6,6 +6,7 @@ import android.app.ApplicationExitInfo
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -33,6 +34,21 @@ class HomeButtonService : AccessibilityService() {
         if (justUpdated()) openPlain()
     }
 
+    /** Whether the Home press now in progress was taken by Plain (so its release and repeats are too). */
+    private var homeTaken = false
+
+    /**
+     * Sees each remote button press before Android acts on it. Home opens Plain straight away and is
+     * swallowed, so Google TV's home screen never shows. Every other button passes through (false).
+     * If Plain can't be opened, Home isn't swallowed, so it still works the normal way.
+     */
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) homeTaken = openPlain()
+        return homeTaken // also swallows the held repeats and the release of a taken press
+    }
+
+    /** Backup: if Google TV's home screen still comes to the front (e.g. at start-up), open Plain. */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         // Android gives these names as general text (CharSequence): turn them into Strings to compare.
@@ -45,17 +61,18 @@ class HomeButtonService : AccessibilityService() {
     /** Android calls this to interrupt feedback (speech, sounds); this service gives none. */
     override fun onInterrupt() = Unit
 
-    /** Opens Plain with a Home request: MainActivity treats it like a Home press (fresh dock). */
-    private fun openPlain() {
+    /** Opens Plain with a Home request: MainActivity treats it like a Home press (fresh dock). True if it worked. */
+    private fun openPlain(): Boolean {
         val home = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_HOME)
             .setClass(this, MainActivity::class.java)
             // Needed when starting a screen from a service (there's no screen to start it from).
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
+        return try {
             startActivity(home)
+            true
         } catch (e: ActivityNotFoundException) {
-            // Can't happen for our own screen; if it ever did, Google TV's home simply stays.
+            false // can't happen for our own screen; if it ever did, Google TV's home simply stays
         }
     }
 

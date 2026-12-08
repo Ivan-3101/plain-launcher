@@ -4,9 +4,13 @@
     - accessibilityEventTypes: only "a window came to the front" events.
     - packageNames: only from Google TV's launcher, nothing from other apps.
     - canRetrieveWindowContent="false": it can't read what's on screen.
+    - canRequestFilterKeyEvents / flagRequestFilterKeyEvents: it sees remote button presses before
+      Android acts on them, so it can catch Home itself. It only acts on Home; all others pass through.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/home_service_description"
+    android:canRequestFilterKeyEvents="true"
+    android:accessibilityFlags="flagRequestFilterKeyEvents"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:packageNames="com.google.android.apps.tv.launcherx"
     android:accessibilityFeedbackType="feedbackGeneric"

@@ -57,9 +57,11 @@ Releases are signed with a debug key: this is a personal project, not on the Pla
 
 ## How the Home button works
 
-On Google TV, the Home button always opens Google's own launcher, whatever app you choose as the default. So, like other TV launchers, Plain includes a small **accessibility service**. When Google TV's home screen appears, it opens Plain instead. Google TV's screen may flash briefly first.
+On Google TV, the Home button always opens Google's own launcher, whatever app you choose as the default. So, like other TV launchers, Plain includes a small **accessibility service**:
+- It sees remote button presses before Android acts on them. When you press **Home**, it opens Plain and swallows the press, so Google TV's home screen never shows. Every other button passes through untouched.
+- As a backup (for example right after the TV starts), when Google TV's home screen comes to the front, it opens Plain instead.
 
-The service is as narrow as it can be. It only receives "a screen came to the front" events, only from the Google TV launcher, and it **can't read anything on screen** (`res/xml/home_button_service.xml`). Plain has **no internet permission**, so nothing can leave the TV.
+The service **can't read anything on screen**, and it only receives "a screen came to the front" events from the Google TV launcher (`res/xml/home_button_service.xml`). Android may describe it as able to observe your actions, because it sees button presses. Plain has **no internet permission**, so nothing can leave the TV.
 
 ## Build from source
 
@@ -96,8 +98,7 @@ All code is under `app/src/main/java/io/github/ivan3101/plain/`:
 
 ## Known limitations
 
-- **Flash before Plain.** Google TV's home screen can flash briefly before Plain appears.
-- **Home on Google TV's screen.** If Google TV's home screen is already showing (for example after a force-stop, before Plain is opened again), Home won't switch to Plain. Open any app first.
+- **After a force-stop.** Android switches the Home button off until Plain is opened once (from the app row) or the TV restarts; with the optional permission above, Plain then switches it back on.
 - **Stale icons.** Some launchers keep a copy of app icons and show Plain's old icon until they refresh.
 - **Uninstall dialog.** Android's uninstall dialog starts with OK selected, so pressing OK twice quickly uninstalls the app.
 - **TCL's TV app.** Leaving an HDMI input or Live TV needs the Home button, because TCL's TV app ignores Back.
