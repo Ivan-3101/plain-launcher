@@ -18,12 +18,16 @@ import io.github.ivan3101.plain.data.AppInfo
  * A favourite being moved. [order] is the temporary order shown while moving (nothing is
  * saved until OK). [okPressed]: a fresh OK press has started. [saving]: OK was released and
  * we're waiting for storage to confirm, still showing [order] so the row doesn't flicker back.
+ * [startScrollIndex] and [startScrollOffset]: where the row was scrolled when the move began
+ * (its first visible card, and how far that card is scrolled in), so Back can put it back.
  */
 internal data class MoveSession(
     val packageName: String,
     val order: List<String>,
     val okPressed: Boolean = false,
     val saving: Boolean = false,
+    val startScrollIndex: Int = 0,
+    val startScrollOffset: Int = 0,
 )
 
 /**
