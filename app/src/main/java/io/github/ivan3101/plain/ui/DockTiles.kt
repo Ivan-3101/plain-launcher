@@ -86,9 +86,9 @@ private fun Modifier.leftRightOnly(): Modifier = focusProperties {
 }
 
 /**
- * One favourite in the dock: its name on top (shown only when raised) and its icon below.
+ * One favourite in the dock: its name on top (shown while selected or moving) and its icon below.
  * Raised = selected, menu open, or being moved: the icon lifts, grows, and gets an outline
- * (amber while moving). [menu] is drawn next to the icon, so a long-press menu attaches to it.
+ * (in the accent colour while moving). [menu] is drawn next to the icon, so a long-press menu attaches to it.
  * [modifier] goes on the outer column (list animations); [cardModifier] on the icon (focus handles).
  */
 @Composable
@@ -105,21 +105,25 @@ fun DockAppTile(
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val raised = focused || look != CardLook.Normal
+    // The name shows while the icon is selected or being moved, but not while its menu is open:
+    // the menu opens right where the name is and would cover it. (Checked by the look, not by
+    // focus: the menu is a separate popup window, so inside this window the icon stays "focused".)
+    val showName = look == CardLook.Moving || (focused && look == CardLook.Normal)
     // Animate the lift and the label, so they glide instead of jumping.
     val lift by animateDpAsState(if (raised) DockLift else 0.dp, label = "lift")
-    val labelAlpha by animateFloatAsState(if (raised) 1f else 0f, label = "labelAlpha")
+    val labelAlpha by animateFloatAsState(if (showName) 1f else 0f, label = "labelAlpha")
 
     val outlineColor = if (look == CardLook.Moving) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.border
     val outline = Border(border = BorderStroke(3.dp, outlineColor), shape = TileShape)
 
     // A name too long for its space scrolls left and right so it can be read in full. The scroll
-    // position lives in nameScroll; this coroutine moves it, only while the icon is raised (a moving
+    // position lives in nameScroll; this coroutine moves it, only while the name shows (a moving
     // name redraws the screen every frame, so hidden names must stay still).
     val nameScroll = rememberScrollState()
     val scrollPxPerSecond = with(LocalDensity.current) { NameScrollSpeed.toPx() }
-    LaunchedEffect(raised) {
+    LaunchedEffect(showName) {
         nameScroll.scrollTo(0)
-        if (!raised) return@LaunchedEffect
+        if (!showName) return@LaunchedEffect
         repeat(NameScrollRepeats) {
             delay(NameScrollPauseMillis)
             val distance = nameScroll.maxValue // how much wider the name is than its space

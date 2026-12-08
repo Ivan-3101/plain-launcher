@@ -44,7 +44,7 @@ enum class CardLook {
     Normal,
     /** Looks selected even without the selection, e.g. while its menu is open. */
     Highlighted,
-    /** Being moved: amber outline, so it's clearly different from a normal selection. */
+    /** Being moved: an outline in the accent colour, so it's clearly different from a normal selection. */
     Moving,
 }
 
@@ -59,7 +59,7 @@ fun AppCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     look: CardLook = CardLook.Normal,
-    /** Shows a small amber star in the top-right corner: "this app is in your dock". */
+    /** Shows a small star (accent colour) in the top-right corner: "this app is in your dock". */
     isFavourite: Boolean = false,
 ) {
     val outlineColor = if (look == CardLook.Moving) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.border
@@ -115,7 +115,7 @@ fun AppCard(
     }
 }
 
-/** A small amber star on a dark circle, readable on top of any banner, light or dark. */
+/** A small star in the accent colour, on a dark circle, readable on top of any banner, light or dark. */
 @Composable
 private fun FavouriteBadge(modifier: Modifier = Modifier) {
     Box(
@@ -127,7 +127,7 @@ private fun FavouriteBadge(modifier: Modifier = Modifier) {
         Icon(
             painter = painterResource(R.drawable.ic_star),
             contentDescription = stringResource(R.string.favourite_badge),
-            tint = MaterialTheme.colorScheme.primary, // the amber accent
+            tint = MaterialTheme.colorScheme.primary, // the accent colour
             modifier = Modifier.size(14.dp),
         )
     }

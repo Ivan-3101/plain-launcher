@@ -27,5 +27,8 @@ val TextSecondary = Color(0xFFA1A1A8)
 /** The outline around whatever the remote has selected. */
 val FocusRing = Color(0xFFF4F4F5)
 
-/** The one accent colour, used sparingly (e.g. input icons). */
-val Accent = Color(0xFFF2A65A)
+/**
+ * The one accent colour, used sparingly: input icons, the outline and hint while moving an app,
+ * and the favourite stars in All apps. Sky blue; amber (#F2A65A) until v0.2.0.
+ */
+val Accent = Color(0xFF7DD3FC)
