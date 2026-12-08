@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Plain's app icon, as an "adaptive icon": a back layer and a front layer that Android stacks
+    and crops to whatever shape the launcher uses (square, rounded, circle). Plain needs Android 8+,
+    which always uses this, so no separate pictures per screen density are needed.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
