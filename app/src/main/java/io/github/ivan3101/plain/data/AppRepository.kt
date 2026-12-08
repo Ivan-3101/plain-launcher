@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
@@ -97,6 +98,9 @@ class AppRepository(private val context: Context) {
                 ?.asImageBitmap(),
             // Worked out once here (on a background thread), never while drawing.
             tileColor = if (hasSeeThroughEdges(icon)) tileTint(icon) else null,
+            // flags is a set of yes/no switches packed into one number; "and" picks out one switch.
+            // FLAG_SYSTEM = built into the TV's software (TCL's and Google's apps): can't be uninstalled.
+            canUninstall = (activity.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0,
         )
     }
 

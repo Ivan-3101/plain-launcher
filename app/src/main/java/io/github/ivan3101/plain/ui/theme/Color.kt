@@ -32,3 +32,9 @@ val FocusRing = Color(0xFFF4F4F5)
  * and the favourite stars in All apps. Sky blue; amber (#F2A65A) until v0.2.0.
  */
 val Accent = Color(0xFF7DD3FC)
+
+/** Warning red for actions that remove something (Uninstall): the selected button's outline. */
+val Danger = Color(0xFFF87171)
+
+/** Text and icon on a selected warning button: a light red, easy to read on its dark red fill. */
+val DangerText = Color(0xFFFECACA)

@@ -61,6 +61,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import io.github.ivan3101.plain.R
+import io.github.ivan3101.plain.ui.theme.Danger
+import io.github.ivan3101.plain.ui.theme.DangerText
 import io.github.ivan3101.plain.ui.theme.InterFamily
 
 /** Space between the card and its menu. Includes room for the card's 10% grow effect. */
@@ -95,6 +97,8 @@ fun AppMenu(
     onDismiss: () -> Unit,
     /** If given, the menu offers "Move" (only favourites in the row can be moved). */
     onMove: (() -> Unit)? = null,
+    /** If given, the menu ends with "Uninstall", in warning red when selected (All apps only). */
+    onUninstall: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val gapPx = with(density) { GapFromCard.roundToPx() }
@@ -125,6 +129,10 @@ fun AppMenu(
                     MenuButton(R.drawable.ic_star, stringResource(R.string.menu_add_favourite), onToggleFavourite)
                 }
                 MenuButton(R.drawable.ic_info, stringResource(R.string.menu_app_info), onAppInfo)
+                // Last, so the selection never starts on it when the menu opens.
+                if (onUninstall != null) {
+                    MenuButton(R.drawable.ic_delete, stringResource(R.string.menu_uninstall), onUninstall, warning = true)
+                }
             }
         }
     }
@@ -256,12 +264,14 @@ internal fun Modifier.ignoreHeldOkPress(): Modifier {
 /**
  * One round icon button in the menu. While it's selected it widens into a pill and shows [label]
  * next to the icon. It's a Card, like the dock's buttons, so it gets the same selected look.
+ * [warning]: an action that removes something (Uninstall); selected, it's red instead of white.
  */
 @Composable
-private fun MenuButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+private fun MenuButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, warning: Boolean = false) {
     // Is the remote's selection on this button? onFocusChanged keeps it up to date.
     var selected by remember { mutableStateOf(false) }
-    val outline = Border(border = BorderStroke(3.dp, MaterialTheme.colorScheme.border), shape = PillShape)
+    val ringColor = if (warning) Danger else MaterialTheme.colorScheme.border
+    val outline = Border(border = BorderStroke(3.dp, ringColor), shape = PillShape)
     Card(
         onClick = onClick,
         modifier = Modifier
@@ -272,8 +282,8 @@ private fun MenuButton(@DrawableRes icon: Int, label: String, onClick: () -> Uni
         colors = CardDefaults.colors(
             containerColor = Color.White.copy(alpha = 0.08f),
             contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = Color.White.copy(alpha = 0.18f),
-            focusedContentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = if (warning) Danger.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.18f),
+            focusedContentColor = if (warning) DangerText else MaterialTheme.colorScheme.onSurface,
         ),
         scale = CardDefaults.scale(focusedScale = MenuSelectedScale),
         border = CardDefaults.border(border = Border.None, focusedBorder = outline),
