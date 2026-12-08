@@ -222,8 +222,17 @@ fun DockHome(
         menuFor = null
     }
 
+    // After a cancelled move: the favourite to select again once it's back in its place.
+    var reselectAfterCancel by remember { mutableStateOf<String?>(null) }
+
     fun startMoving(app: AppInfo) {
-        moving = MoveSession(packageName = app.packageName, order = state.favourites.map { it.packageName })
+        moving = MoveSession(
+            packageName = app.packageName,
+            order = state.favourites.map { it.packageName },
+            // Where the row is scrolled now, so Back can return it here.
+            startScrollIndex = rowState.firstVisibleItemIndex,
+            startScrollOffset = rowState.firstVisibleItemScrollOffset,
+        )
         menuFor = null
     }
 
@@ -382,7 +391,22 @@ fun DockHome(
     }
 
     // MOVE MODE: Back cancels. Dropping the session shows the saved (original) order again.
-    BackHandler(enabled = isMoving) { moving = null }
+    // The row is scrolled back to where it was when the move began (otherwise it stays where the
+    // card was slid to, and the card's real spot can be off-screen), then the card is selected again.
+    BackHandler(enabled = isMoving) {
+        val session = moving ?: return@BackHandler
+        // Applied at the next layout, which also shows the original order: both happen together.
+        rowState.requestScrollToItem(session.startScrollIndex, session.startScrollOffset)
+        moving = null
+        reselectAfterCancel = session.packageName
+    }
+    reselectAfterCancel?.let { packageName ->
+        LaunchedEffect(packageName) {
+            withFrameNanos { } // wait one frame, so the row has scrolled back and the card is on screen
+            favouriteFocus[packageName]?.requestFocus()
+            reselectAfterCancel = null
+        }
+    }
 
     moving?.let { session ->
         // When a move starts, make sure the selection is on the icon being moved.
