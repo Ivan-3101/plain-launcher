@@ -31,6 +31,7 @@ fun PlainApp(
     onToggleFavourite: (AppInfo) -> Unit,
     onSaveFavouriteOrder: (List<String>) -> Unit,
     onAppInfo: (AppInfo) -> Unit,
+    onUninstall: (AppInfo) -> Unit,
     onInputClick: (TvInput) -> Unit,
     onOpenSettings: () -> Unit,
     homePresses: Int = 0,
@@ -74,6 +75,7 @@ fun PlainApp(
                     onAppClick = onAppClick,
                     onToggleFavourite = onToggleFavourite,
                     onAppInfo = onAppInfo,
+                    onUninstall = onUninstall,
                 )
             }
         }

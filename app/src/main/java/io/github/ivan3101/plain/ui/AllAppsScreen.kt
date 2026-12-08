@@ -44,8 +44,8 @@ private const val COLUMNS = 5
 
 /**
  * Every app, as big banner cards in a grid, with a header ("All apps", the count, a small clock).
- * OK opens an app; holding OK opens its menu (Add/Remove favourite, App info).
- * Back is handled by whoever shows this screen (it returns to the dock).
+ * OK opens an app; holding OK opens its menu (Add/Remove favourite, App info, and Uninstall for
+ * apps that can be uninstalled). Back is handled by whoever shows this screen (it returns to the dock).
  */
 @Composable
 fun AllAppsScreen(
@@ -53,6 +53,7 @@ fun AllAppsScreen(
     onAppClick: (AppInfo) -> Unit,
     onToggleFavourite: (AppInfo) -> Unit,
     onAppInfo: (AppInfo) -> Unit,
+    onUninstall: (AppInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Which app's menu is open (its package name); null if none.
@@ -108,6 +109,12 @@ fun AllAppsScreen(
                         onToggleFavourite = { onToggleFavourite(app); menuFor = null },
                         onAppInfo = { onAppInfo(app); menuFor = null },
                         onDismiss = { menuFor = null },
+                        // Only apps you installed; built-in apps get no Uninstall button (null).
+                        onUninstall = if (app.canUninstall) {
+                            { onUninstall(app); menuFor = null }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -171,6 +178,7 @@ private fun AllAppsScreenPreview() {
             onAppClick = {},
             onToggleFavourite = {},
             onAppInfo = {},
+            onUninstall = {},
         )
     }
 }

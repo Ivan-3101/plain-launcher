@@ -10,6 +10,12 @@
         android:required="false" />
 
     <!--
+        Lets Plain ask Android to uninstall an app (All apps menu, "Uninstall"). Android always
+        shows its own confirmation dialog first. A "normal" permission: granted at install, no prompt.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!--
         Package visibility (Android 11+): apps can't see other installed apps
         unless they declare what they're looking for. A launcher needs exactly
         the apps that can be opened from an app list, so it asks for those.

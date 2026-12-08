@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                         onToggleFavourite = viewModel::toggleFavourite,
                         onSaveFavouriteOrder = viewModel::saveFavouriteOrder,
                         onAppInfo = ::openAppInfo,
+                        onUninstall = ::uninstallApp,
                         onInputClick = ::openInput,
                         onOpenSettings = ::openSettings,
                         homePresses = homePresses,
@@ -92,6 +93,20 @@ class MainActivity : ComponentActivity() {
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.fromParts("package", app.packageName, null),
         )
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            showCouldNotOpen(app)
+        }
+    }
+
+    /**
+     * Asks Android to uninstall [app]. Android shows its own "Do you want to uninstall?" dialog, so
+     * nothing is removed without that confirmation. If it is removed, Android announces it, and the
+     * app list (and the dock) update by themselves (AppRepository.packageChanges).
+     */
+    private fun uninstallApp(app: AppInfo) {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.packageName, null))
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {

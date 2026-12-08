@@ -18,4 +18,9 @@ data class AppInfo(
      * of the logo's own colour, for the tile behind it. Null for icons that fill the square.
      */
     val tileColor: Color? = null,
+    /**
+     * Whether the app can be uninstalled: true for apps you installed, false for apps built into
+     * the TV (TCL's and Google's), which Android won't remove.
+     */
+    val canUninstall: Boolean = false,
 )

@@ -15,10 +15,10 @@ android {
         applicationId = "io.github.ivan3101.plain"
         minSdk = 26
         targetSdk = 37
-        // versionName: what people see; matches the git tag (v0.3.0). versionCode: must go up
+        // versionName: what people see; matches the git tag (v0.4.0). versionCode: must go up
         // by at least 1 with every release, so Android knows which build is newer.
-        versionCode = 5
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "0.4.0"
 
     }
 
