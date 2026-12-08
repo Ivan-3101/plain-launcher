@@ -89,7 +89,7 @@ fun AllAppsScreen(
                     onClick = { onAppClick(app) },
                     onLongClick = { menuFor = app.packageName },
                     look = if (menuFor == app.packageName) CardLook.Highlighted else CardLook.Normal,
-                    isFavourite = isFavourite(app), // the amber star badge
+                    isFavourite = isFavourite(app), // the star badge, in the accent colour
 
                     modifier = Modifier
                         .then(if (isFirstCard) Modifier.focusRequester(firstCard) else Modifier)
