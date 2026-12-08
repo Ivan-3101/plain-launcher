@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
@@ -47,6 +51,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // On the home screen, Back does nothing: a home screen has nothing to go back to. Without this,
+        // Back closed Plain, showing Google TV's screen underneath (or black while Plain reopened).
+        // Added before the screen is built, so the screen's own Back handling (All apps, Move mode,
+        // menus), which Compose adds later, always comes first: the newest handler wins.
+        onBackPressedDispatcher.addCallback(this) { /* stay on the dock */ }
         setContent {
             PlainTheme {
                 Surface(
@@ -70,6 +79,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Each time Plain comes to the front: if its Home-button service is switched on but was stopped
+     * (e.g. Plain was force-stopped), start it again, so Home keeps opening Plain.
+     */
+    override fun onResume() {
+        super.onResume()
+        // lifecycleScope: work tied to this screen. Dispatchers.IO: settings are read off the main thread.
+        lifecycleScope.launch(Dispatchers.IO) { HomeButtonRepair.repairIfStopped(applicationContext) }
     }
 
     /** Opens [app], or shows a short message if that isn't possible. */
